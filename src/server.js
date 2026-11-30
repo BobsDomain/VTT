@@ -14,7 +14,7 @@ const FX = require('../public/js/monsterfx.js');
 const SUMS = require('./summons');
 const ddb = require('./ddb');
 
-const VERSION = '1.24.3';
+const VERSION = '1.25.0';
 const PUBLIC = path.join(__dirname, '..', 'public');
 const VISION = require(path.join(PUBLIC, 'js', 'vision.js'));
 const CATALOG = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'catalog.json'), 'utf8'));
@@ -2850,6 +2850,42 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
           roll: (ex, l) => { const r = rollDice(ex); secret(l, { expr: ex, r }); return r; }, atk: (l, a) => secret(l, a) };
         try { castSpell(sc, sp, targets, { caster: src, at, up, dc, mod, option: msg.option, type: msg.dmgType, raw, first: !msg.again, tplOwner: '', who: '', ws, atk: attack }, ctx); } catch (err) { return send(ws, { type: 'error', message: err.message }); }
         post({ kind: 'chat', who: 'Monsters', ...(src && src.hidden ? { to: ['DM'] } : {}), text: lines.join('\n').slice(0, 1500), time: Date.now(), cast: true });
+        save();
+        break;
+      }
+      // ----- 1.25 (#25): the DM's mass attacks: six archers shooting twice is twelve rolls in one go -----
+      case 'massAttack': { // roll them all; only the DM sees the rolls, and nothing is hurt until the DM applies the hits
+        if (!u.isDM) return;
+        const n = clamp(int(msg.count, 1), 1, 50), each = clamp(int(msg.each, 1), 1, 10), bonus = clamp(int(msg.bonus, 0), -20, 30);
+        const mode = msg.mode === 'adv' ? 'adv' : msg.mode === 'dis' ? 'dis' : '';
+        const dmg = str(msg.damage, 40).replace(/\s+/g, ''), dmg2 = str(msg.damage2, 40).replace(/\s+/g, ''), t = sc && typeof msg.target === 'string' ? sc.tokens[msg.target] : null;
+        const ac = t ? acOf(t) : msg.ac === '' || msg.ac == null ? null : clamp(int(msg.ac, 10), 0, 40);
+        for (const e of [dmg, dmg2]) try { if (e) rollDice(e); } catch { return send(ws, { type: 'error', message: `Damage "${e}" isn't a dice roll I know (try 1d8+2)` }); }
+        const rolls = [];
+        for (let a = 1; a <= n; a++) for (let k = 1; k <= each; k++) {
+          const r = rollDice('1d20' + sgnS(bonus).replace(/^\+0$/, '') + mode), kept = r.dice.filter((d) => d.s === 20 && d.k), nat = kept.length ? kept[0].v : r.total - bonus, crit = r.crit === 'nat20', fumble = r.crit === 'nat1';
+          const hit = crit ? true : fumble ? false : ac == null ? null : r.total >= ac;
+          const d = dmg ? rollDice(crit ? doubleDice(dmg) : dmg).total : 0, d2 = dmg2 ? rollDice(crit ? doubleDice(dmg2) : dmg2).total : 0;
+          rolls.push({ a, k, nat, total: r.total, hit, crit, fumble, dmg: Math.max(0, d), ...(dmg2 ? { dmg2: Math.max(0, d2) } : {}) });
+        }
+        const label = str(msg.label, 40) || 'Mass attack', hits = rolls.filter((r) => r.hit);
+        send(ws, { type: 'massResult', label, ac, target: t ? t.id : null, dtype: str(msg.dtype, 20).toLowerCase(), dtype2: dmg2 ? str(msg.dtype2, 20).toLowerCase() : '', rolls });
+        post({ kind: 'chat', who: 'Monsters', to: ['DM'], text: `🎲 ${label}: ${n} × ${each} attack${each === 1 ? '' : 's'} at ${sgnS(bonus)}${mode ? ` (${mode === 'adv' ? 'Advantage' : 'Disadvantage'})` : ''}` + (ac == null ? ` — totals ${rolls.map((r) => r.total).join(', ')}` : ` vs AC ${ac}${t ? ` (${t.label || '?'})` : ''}: ${hits.length} hit${hits.filter((r) => r.crit).length ? `, ${hits.filter((r) => r.crit).length} critical` : ''}, ${hits.reduce((s, r) => s + r.dmg + (r.dmg2 || 0), 0)} damage`), time: Date.now() });
+        break;
+      }
+      case 'massApply': { // the hits the DM kept, each on the token it picked: resistances, temporary HP, concentration, death saves
+        if (!u.isDM || !sc) return;
+        const type = str(msg.dtype, 20).toLowerCase(), type2 = str(msg.dtype2, 20).toLowerCase(), by = new Map();
+        for (const h of (Array.isArray(msg.hits) ? msg.hits : []).slice(0, 500)) {
+          const t = h && typeof h.target === 'string' ? sc.tokens[h.target] : null, amt = clamp(int(h && h.amount, 0), 0, 9999), amt2 = clamp(int(h && h.amount2, 0), 0, 9999);
+          if (!t || (t.hp == null && t.maxHp == null)) continue;
+          const n = reduceBy(sc, t, Math.floor(amt * takes(t, type, false)), type) + (amt2 ? reduceBy(sc, t, Math.floor(amt2 * takes(t, type2, false)), type2) : 0);
+          const e = by.get(t) || { hits: 0, dealt: 0, two: false }; e.hits++; e.dealt += n; if (amt2) e.two = true; by.set(t, e);
+          if (n) hpTo(sc, t, -n, 0, { crit: !!h.crit });
+        }
+        if (!by.size) return send(ws, { type: 'error', message: 'No hits to apply: tick some hits and pick who they land on' });
+        const parts = [...by].map(([t, e]) => { const k = takes(t, type, false); return `${t.label || '?'}: ${e.hits} hit${e.hits === 1 ? '' : 's'}, ${e.dealt}${type ? ' ' + type : ''}${type2 && e.two ? ' + ' + type2 : ''} damage${k === 0 ? ' (immune)' : k === 0.5 ? ' (resists)' : k === 2 ? ' (vulnerable)' : ''}${isPC(t) ? ` (${t.hp}/${t.maxHp ?? '?'})` : t.hp === 0 ? ' (down)' : ''}`; });
+        post({ kind: 'chat', who: 'Monsters', ...(msg.secret ? { to: ['DM'] } : {}), text: (`⚔ ${str(msg.label, 40) || 'Mass attack'}\n` + parts.join('\n')).slice(0, 1500), time: Date.now(), cast: true });
         save();
         break;
       }

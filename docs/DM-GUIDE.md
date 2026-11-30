@@ -284,6 +284,14 @@ Click **⚔ Encounter builder…** under Add tokens.
   - **Weapon Mastery** is a 2024 rule and isn't used.
   - **Characters made with the 2024 book:** their spells use the 2014 numbers (Shining Smite works as Branding Smite).
 
+**Mass attacks (1.25):** the **Mass attack** panel rolls a whole group's attacks at once, for six archers shooting two arrows each at the party:
+1. **Fill it in:** select one of the monsters on the map and pick its attack from **Fill in from…**. That sets the to-hit bonus, damage and damage type, and counts how many of that monster are on the map. Or type the numbers yourself: **Attackers**, **× attacks** each, **To hit**, Advantage or Disadvantage, the damage dice and type, and an optional second damage (a poisoned arrow's **+ 2d6 poison**).
+2. **Pick the target:** a token, which uses its AC, or type an AC. Leave the AC empty to see the totals and decide the hits yourself.
+3. **🎲 Roll:** every attack and its damage is rolled; only you see them. A natural 20 always hits, with the damage dice doubled; a natural 1 always misses.
+   - **Results: all together:** how many hit and the total damage, with every attack roll as a box (green: a hit, gold: a critical). Click a box to count it as a hit or a miss. Pick who it all lands on.
+   - **Results: one by one:** a line for each attack: the d20, the total and the damage. Untick a hit, or send each hit to a different token (**Send every hit to…** sets them all at once).
+4. **⚔ Apply the damage:** each hit is dealt on its own, so resistances, temporary hit points, concentration checks and death saves all work as they would for separate attacks. The chat tells the table who was hit and for how much, unless you tick **Keep the result to myself**.
+
 **Reactions (1.19):** each creature has one Reaction a round, back at the start of its turn.
 - **Opportunity attacks:** when a creature leaves a monster's reach, a card asks you which attack to make (or **Let them go**). Players get the same card for their character's weapons.
 - **Counterspell:** when someone casts a spell within 60 feet of a foe who has Counterspell (a player with a level 3+ slot, or a monster whose stat block lists it), that foe is asked first. A player picks which slot to use: a spell of that level or lower simply fails; a higher one needs their spellcasting ability check against DC 10 + the spell's level, rolled for them. A countered spell still uses up its caster's slot. Nobody answering within 15 seconds means no.

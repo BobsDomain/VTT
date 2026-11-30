@@ -38,6 +38,9 @@ def build(src, out, title, blurb):
     md = (DOCS / src).read_text(encoding='utf-8')
     md = re.sub(r'\]\((?!https?:|#|images/)([A-Za-z0-9_.-]+\.md)\)', lambda m: '](' + REPO + m.group(1) + ')', md)  # other guides: on GitHub
     md = re.sub(r'^# .*\n', '', md, count=1)
+    # lists as GitHub shows them: a list straight after a line of text, and sub-items indented 2 or 3 spaces
+    md = re.sub(r'^ {2,3}(?=(?:[-*]|\d+\.) )', '    ', md, flags=re.M)
+    md = re.sub(r'^(?!\s*(?:[-*]|\d+\.) |\s*$|\|)(.+)\n(?=(?:[-*]|\d+\.) )', r'\1\n\n', md, flags=re.M)
     body = markdown.markdown(md, extensions=['tables', 'sane_lists', 'toc'])
     heads = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', body)
     toc = '<section class="toc"><h2>Contents</h2><ol>' + ''.join(f'<li><a href="#{i}">{t}</a></li>' for i, t in heads) + '</ol></section>'

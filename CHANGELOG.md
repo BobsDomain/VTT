@@ -2,6 +2,19 @@
 
 All notable changes to Tabletop. Newest first. Each version's section is used as the release notes on GitHub.
 
+## [1.25.0] - 2026-11-30
+
+### Added
+- **Mass attacks for the DM (#25):** a new **Mass attack** panel rolls a group's attacks in one go. Six archers shooting twice is 12 attack rolls and their damage at once.
+  - **Quick to fill in:** pick a selected monster's attack, and the bonus, damage and number of those monsters on the map are filled in. Or type your own, with Advantage or Disadvantage and an optional second damage type.
+  - **Against an AC or not:** aim at a token (its AC is used) or type an AC. With no AC you get the totals and tick the hits yourself. Natural 20s are critical hits; natural 1s miss.
+  - **All together or one by one:** see the total and land it all on one target, or a line per attack with each hit sent to its own target.
+  - **Apply the damage:** each hit counts separately, for resistances, concentration checks and death saves. Only the DM sees the rolls; the table sees who was hit, unless the DM keeps it quiet.
+  - The panel can be hidden, moved and popped out like the others.
+
+### Fixed
+- **The PDF guides show lists properly:** lists that came straight after a line of text (Automated combat, Reactions and others) ran on as one paragraph in the PDFs. They're bullet and numbered lists now, as on GitHub.
+
 ## [1.24.3] - 2026-11-20
 
 ### Added

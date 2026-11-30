@@ -4,7 +4,7 @@
 // The sections themselves are moved, not copied, so everything in them keeps working.
 // 1.24.3 (#24): ✕ hides a panel completely; 🗂 Panels on the bar left of the map brings hidden ones back.
 const PANELS = [
-  ['initSec', 'Initiative'], ['startSec', 'Combat'], ['editSec', 'Selected token'], ['partySec', 'Party'], ['handoutSec', 'Handouts'],
+  ['initSec', 'Initiative'], ['startSec', 'Combat'], ['editSec', 'Selected token'], ['massSec', 'Mass attack'], ['partySec', 'Party'], ['handoutSec', 'Handouts'],
   ['itemSec', 'Items'], ['charSec', 'My character'], ['diceSec', 'Dice'], ['macroSec', 'My quick rolls'], ['addSec', 'Add tokens'], ['chatSec', 'Chat and rolls']
 ];
 const NAME = Object.fromEntries(PANELS);

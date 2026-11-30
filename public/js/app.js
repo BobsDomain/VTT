@@ -11,6 +11,7 @@ import { createDice, SKINS, skinById, defaultSkin } from './dice3d.js';
 import { createFx, SPELLS, LIVE_CONDITIONS } from './fx.js';
 import { createLife } from './life.js';
 import { initPanels, resetPanels } from './panels.js';
+import { createMass } from './mass.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c'), ctx = canvas.getContext('2d');
@@ -21,7 +22,7 @@ const dmKey = params.get('dm') || '';
 let ws, me = { name: '', isDM: false };
 let scenes = {}, order = [], active = null, editing = null;
 let mode = 'play', tool = 'select', terrain = 'stone', propKind = 'door', propRot = 0, brush = 1;
-let selected = null, hover = null, players = [];
+let selected = null, hover = null, players = [], mass = null; // mass: the DM's mass attacks panel (#25)
 const view = { x: 0, y: 0, zoom: 1 };
 const imgCache = {};
 const undoStack = [], redoStack = [];
@@ -160,6 +161,7 @@ function onMessage(msg) {
     case 'template': if (s) { const old = (s.templates = s.templates || {})[msg.tpl.id]; s.templates[msg.tpl.id] = msg.tpl; if (msg.tpl.fx && (msg.tpl.cast || 0) > ((old && old.cast) || 0) && msg.sceneId === editing) castSpell(s, msg.tpl); } break;
     case 'inventory': myItems = msg.items || []; renderChar(); break;
     case 'items': dmItems = msg.items || {}; renderItemList(); break;
+    case 'massResult': if (mass) mass.show(msg); break;
     case 'inventories': dmInv = msg.inventories || {}; renderItemList(); break;
     case 'zones': if (s) { s.zones = msg.zones || {}; draw(); } break;
     case 'sceneFlags': if (s) { s.underwater = msg.underwater; s.flanking = msg.flanking; if (msg.sceneId === editing) { $('optWater').checked = !!msg.underwater; $('optFlank').checked = !!msg.flanking; } } break;
@@ -2024,6 +2026,7 @@ function hpFraction(t) {
 }
 function renderEditor() {
   const t = selected && sc() && sc().tokens[selected];
+  if (mass) mass.refresh();
   const show = !!t && (me.isDM || mine(t));
   $('editSec').classList.toggle('off', !show);
   if (!show) return;
@@ -4089,3 +4092,9 @@ else {
   $('name').value = tryGet('vtt-name') || '';
   $('joinForm').onsubmit = (e) => { e.preventDefault(); const n = $('name').value.trim(); if (!n) return; trySet('vtt-name', n); start(n); };
 }
+
+// the DM's mass attacks (#25)
+mass = createMass({
+  send: (m) => sendMsg(m), scene: () => sc(), sceneId: () => editing, selected: () => (selected && sc() ? sc().tokens[selected] : null),
+  monsterOf: (t) => (monsters ? monsterOf(t) : null), fx: () => globalThis.monsterFx
+});
