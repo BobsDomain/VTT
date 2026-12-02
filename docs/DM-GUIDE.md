@@ -216,7 +216,7 @@ Players can bring in their own characters: under **My character** in Tabletop Pl
 
 **Legendary Resistance:** when a monster that has it fails a save, its token shows **Use Legendary Resistance**. Click it to make it succeed instead.
 
-**Death saves:** a character at 0 hit points rolls a death save at the start of their turn. The token shows the successes and failures, and **🎲 Death save** rolls one outside combat. You can still move, edit or delete their tokens as usual.
+**Death saves:** a character at 0 hit points rolls a death save at the start of their turn. The token shows the successes and failures, and **🎲 Death save** rolls one outside combat. Taking damage at 0 hit points is a failed death save, but **only one a round** however many hits land (two if one of them is a critical hit). That's a table rule, kinder than the 2014 book, where every hit counts. Outside combat a "round" is six seconds from the first hit. Damage of at least the character's hit point maximum still kills outright. You can still move, edit or delete their tokens as usual.
 
 If a character comes in wrong (a number that doesn't match D&D Beyond), what D&D Beyond sent is saved in the `dndbeyond` folder inside the data folder (**File → Open data folder**): send that file along with the report.
 
@@ -290,7 +290,7 @@ Click **⚔ Encounter builder…** under Add tokens.
 3. **🎲 Roll:** every attack and its damage is rolled; only you see them. A natural 20 always hits, with the damage dice doubled; a natural 1 always misses.
    - **Results: all together:** how many hit and the total damage, with every attack roll as a box (green: a hit, gold: a critical). Click a box to count it as a hit or a miss. Pick who it all lands on.
    - **Results: one by one:** a line for each attack: the d20, the total and the damage. Untick a hit, or send each hit to a different token (**Send every hit to…** sets them all at once).
-4. **⚔ Apply the damage:** each hit is dealt on its own, so resistances, temporary hit points, concentration checks and death saves all work as they would for separate attacks. The chat tells the table who was hit and for how much, unless you tick **Keep the result to myself**.
+4. **⚔ Apply the damage:** each hit is dealt on its own, so resistances, temporary hit points, concentration checks and massive damage all work as they would for separate attacks. A character already at 0 hit points gets only one failed death save from the whole volley. The chat tells the table who was hit and for how much, unless you tick **Keep the result to myself**.
 
 **Reactions (1.19):** each creature has one Reaction a round, back at the start of its turn.
 - **Opportunity attacks:** when a creature leaves a monster's reach, a card asks you which attack to make (or **Let them go**). Players get the same card for their character's weapons.

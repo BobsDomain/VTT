@@ -49,7 +49,7 @@ You get your portrait, hit points, AC, speed, initiative and darkvision, and a b
 - **Features that make a creature save** (Stunning Strike, Turn Undead…) are listed with their DC: click **🎯**, click the target, then **Apply**. **Grapple**, **Shove prone** and **Shove away** work the same way, but roll your Athletics against the target's Athletics or Acrobatics.
 - **Divine Smite** (paladins) is listed with your spells: after a melee hit, cast it on the target and pick the slot.
 - **Active effects** at the top of My character lists what's on you right now (Blessed, Restrained, Poisoned…), what put it there and how it ends. If you're concentrating, **Stop concentrating** (click it twice) ends the spell. Hovering over a token on the map also shows its conditions.
-- **Your saving throws roll for you**, with Bless, Bane, Exhaustion, your Advantages from D&D Beyond, a paladin's aura nearby, and conditions that change them. At 0 hit points your death saves roll at the start of your turn.
+- **Your saving throws roll for you**, with Bless, Bane, Exhaustion, your Advantages from D&D Beyond, a paladin's aura nearby, and conditions that change them. At 0 hit points your death saves roll at the start of your turn. Getting hit while you're down is a failed death save, but only one a round however many hits land (two if one is a critical hit).
 - **Class features** such as Lay on Hands, Second Wind, Channel Divinity or Bardic Inspiration sit under **Class features**: click a pip to use one. **💛 Heal…** for Lay on Hands lets you pick who and how many hit points from your pool.
 - **Coins and inventory** show your money, what you carry (and in which bag) and your spells by level.
 - **↻ Update from D&D Beyond** after you level up, spend gold or change gear.

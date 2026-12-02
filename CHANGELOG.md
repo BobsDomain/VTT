@@ -2,6 +2,14 @@
 
 All notable changes to Tabletop. Newest first. Each version's section is used as the release notes on GitHub.
 
+## [1.25.1] - 2026-12-02
+
+### Changed
+- **Death saves: one failure a round from damage (#26):** a character at 0 hit points who takes damage gets one failed death save a round, however many hits land: a volley of arrows or a Multiattack no longer kills them on the spot. A critical hit makes it two. Damage of at least their hit point maximum still kills outright. This is a table rule; the 2014 book counts every hit.
+
+### Fixed
+- **One hit with two damage types counts once:** Ice Storm, Flame Strike and monster abilities that deal two kinds of damage on a failed save were treated as two hits. They no longer cost an extra death save or ask for a second concentration check.
+
 ## [1.25.0] - 2026-11-30
 
 ### Added

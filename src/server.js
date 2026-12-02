@@ -14,7 +14,7 @@ const FX = require('../public/js/monsterfx.js');
 const SUMS = require('./summons');
 const ddb = require('./ddb');
 
-const VERSION = '1.25.0';
+const VERSION = '1.25.1';
 const PUBLIC = path.join(__dirname, '..', 'public');
 const VISION = require(path.join(PUBLIC, 'js', 'vision.js'));
 const CATALOG = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'catalog.json'), 'utf8'));
@@ -567,7 +567,14 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
       if (hp === 0 && (before.hp ?? 0) > 0 && over >= tok.maxHp) { tok.conditions = [...new Set([...(tok.conditions || []), 'dead'])]; notes.push('killed outright (massive damage)'); }
       else if (hp === 0 && (before.hp ?? 0) === 0 && !(tok.conditions || []).includes('dead')) {
         if (-amount >= tok.maxHp) { tok.conditions = [...new Set([...(tok.conditions || []), 'dead'])]; notes.push('killed outright'); }
-        else { const d = tok.death || { s: 0, f: 0 }; d.f = Math.min(3, d.f + (o.crit ? 2 : 1)); delete d.stable; tok.death = d; notes.push(`a failed death save (${d.f}/3)`); if (d.f >= 3) { tok.conditions = [...new Set([...(tok.conditions || []), 'dead'])]; notes.push('dies'); } }
+        else { // Tabletop's table rule (#26, Rob's choice): damage at 0 hit points costs at most one failed death save a round (two if a hit is critical)
+          const d = tok.death || { s: 0, f: 0 }, key = roundKey(sc), now = Date.now();
+          const same = !!d.hurt && (key ? d.hurt.key === key : !d.hurt.key && now - d.hurt.at < 6000); // outside combat: six seconds from the first hit
+          const had = same ? d.hurt.n : 0, add = Math.max(0, (o.crit ? 2 : 1) - had), told = same && !add && d.hurt.told;
+          d.hurt = { key, at: same ? d.hurt.at : now, n: had + add, ...(add ? {} : { told: true }) }; delete d.stable; tok.death = d;
+          if (add) { d.f = Math.min(3, d.f + add); notes.push(`${add === 2 ? 'two failed death saves' : 'a failed death save'} (${d.f}/3)`); if (d.f >= 3) { tok.conditions = [...new Set([...(tok.conditions || []), 'dead'])]; notes.push('dies'); } }
+          else if (!told) notes.push(`no more failed death saves from damage this round (${d.f}/3)`);
+        }
       } else if (hp === 0 && (before.hp ?? 0) > 0) tok.death = { s: 0, f: 0 };
     }
     if (hp === 0 && amount < 0 && isPC(tok) && !(tok.conditions || []).includes('unconscious') && !(tok.conditions || []).includes('dead')) tok.conditions = [...(tok.conditions || []), 'unconscious'];
@@ -1267,6 +1274,8 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
     for (let y = y0; y < y0 + t.size; y++) for (let x = x0; x < x0 + t.size; x++) if (tplHas(s, x + 0.5, y + 0.5)) return true;
     return false;
   }
+  // the round, for "once a round": the combat round; outside combat (or before the first turn) null, and hpTo counts six seconds from the first hit
+  const roundKey = (sc) => (sc.combat && sc.combat.active && sc.combat.started ? `r${sc.combat.round}` : null);
   const turnKey = (sc) => (sc.combat && sc.combat.active && sc.combat.started ? `${sc.combat.round}:${sc.combat.turnId}` : 'ooc:' + Math.floor(Date.now() / 6000));
   // the area does its thing to a creature (once a turn for each creature)
   function zoneHit(sc, z, t, when, extra) {
@@ -1573,15 +1582,18 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
     // Evasion: a Dexterity save for half damage takes none on a success and half on a failure (not while incapacitated)
     const chT = charForToken(t), m2 = srdOf(t);
     const evasion = eff.half && eff.save && res && res.abl === 'DEX' && ((chT && chT.evasion) || (m2 && (m2.traits || []).some((x) => /^Evasion/i.test(x.n)))) && !(t.conditions || []).some((c) => ['incapacitated', 'paralyzed', 'stunned', 'unconscious', 'petrified'].includes(c));
+    const parts = [];
     for (const d of eff.fail || []) {
       if (!failed && !eff.half) continue;
       if (!failed && evasion) { lines.push(`🛡 ${who} saves and takes no damage (Evasion)`); continue; }
       const roll = ctx.shared[d.dice + d.type] = ctx.shared[d.dice + d.type] || ctx.roll(d.dice, `${ctx.name} damage`);
       const amt = failed && !evasion ? roll.total : Math.floor(roll.total / 2), k = takes(t, d.type, !!ctx.spell), dealt = reduceBy(sc, t, Math.floor(amt * k), d.type);
       full += Math.floor(roll.total * k); dealtTotal += dealt;
-      if (dealt) hpTo(sc, t, -dealt);
-      if (dealt || k === 0) lines.push(`💥 ${who}: ${label ? label + ', ' : ''}${dealt} ${d.type} damage${k === 0 ? ' (immune)' : k === 0.5 ? ' (resists)' : k === 2 ? ' (vulnerable)' : ''}${isPC(t) ? ` (${t.hp}/${t.maxHp ?? '?'})` : t.hp === 0 ? ' (down)' : ''}`);
+      if (dealt || k === 0) parts.push(`${dealt} ${d.type} damage${k === 0 ? ' (immune)' : k === 0.5 ? ' (resists)' : k === 2 ? ' (vulnerable)' : ''}`);
     }
+    // all of it is one hit (Ice Storm's bludgeoning and cold together): one death save failure, one concentration check (#26)
+    if (dealtTotal) hpTo(sc, t, -dealtTotal);
+    if (parts.length) lines.push(`💥 ${who}: ${label ? label + ', ' : ''}${parts.join(' + ')}${isPC(t) ? ` (${t.hp}/${t.maxHp ?? '?'})` : t.hp === 0 ? ' (down)' : ''}`);
     if (failed && eff.breakConc) { const b = breakConcOf(t); if (b) lines.push(`💫 ${who} loses concentration${b.spell ? ' on ' + b.spell : ''}`); }
     let add = eff.add || [];
     if (failed && res && eff.by5 && eff.by5.length && res.total <= eff.save.dc - 5) add = [...add, ...eff.by5];
