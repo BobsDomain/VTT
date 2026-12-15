@@ -2,6 +2,15 @@
 
 All notable changes to Tabletop. Newest first. Each version's section is used as the release notes on GitHub.
 
+## [1.25.2] - 2026-12-15
+
+### Fixed
+- **Hiding the DM's own panels works (#28):** unticking **Items**, **Add tokens**, **Mass attack** or **Combat** in 🗂 Panels (or clicking their ✕) now hides them. Before, the DM's own panels stayed on screen.
+
+### Changed
+- **What the Combat panel is for (#27):** it now has a heading and a line saying what it does: **⚔ Start combat** puts everyone on the map into the initiative order, and during the fight the **Initiative** panel takes its place.
+- **The 🗂 Panels list explains itself:** each panel has a short line saying what it's for or when it shows up (Initiative during a fight, Selected token when a token is selected), and **👁** shows you where a panel is on screen.
+
 ## [1.25.1] - 2026-12-02
 
 ### Changed

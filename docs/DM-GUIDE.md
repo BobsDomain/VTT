@@ -250,7 +250,7 @@ Click **⚔ Encounter builder…** under Add tokens.
 
 ![Combat](images/combat.jpg)
 
-**Start:** click **⚔ Start combat** at the top of the right-hand panel. Every token on the map joins; remove anyone who isn't fighting with ✕, or add more later with **+ Selected** (or **⚔ Add to initiative** on a selected token).
+**Start:** click **⚔ Start combat** in the **Combat** panel at the top of the right-hand side. It only shows outside a fight; during one, **Initiative** takes its place. Every token on the map joins; remove anyone who isn't fighting with ✕, or add more later with **+ Selected** (or **⚔ Add to initiative** on a selected token).
 
 **Roll initiative:** **🎲 Roll for monsters** rolls 1d20 + initiative bonus for every monster without a score (your rolls stay private). Players click 🎲 next to their name or type their score; you can type anyone's. The list sorts itself, highest first.
 
@@ -320,6 +320,8 @@ Every panel on the right (Initiative, Party, Selected token, Dice, Items, Handou
 - **⇲** puts it back in the sidebar, where it was. You can also drag the window's title bar onto the sidebar, and it docks wherever you let go.
 - **⠿** (drag it) moves a panel up or down the sidebar.
 - **✕** hides a panel completely, docked or floating. **🗂 Panels**, on the bar to the left of the map, shows how many are hidden: click it and tick a panel to bring it back, or **Show them all**.
+
+The **🗂 Panels** list says what each panel is for, and when the ones that come and go show up. **👁** next to a panel shows you where it is: the sidebar scrolls to it and outlines it. 👁 is greyed out when the panel isn't showing right now (Initiative outside a fight, say).
 
 A floating panel only shows when it has something to show: the initiative during a fight, the selected token when one is selected. The layout is remembered on this PC. **View → Put all panels back in the sidebar** resets it, hidden ones included.
 

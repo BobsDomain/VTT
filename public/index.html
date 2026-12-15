@@ -263,11 +263,18 @@
   #gate input { width:100%; }
   #join { position:fixed; inset:0; background:rgba(0,0,0,.82); display:flex; align-items:center; justify-content:center; z-index:20; }
   #join[hidden] { display:none; }
-  .userhidden { display:none !important; }
+  /* a hidden panel stays hidden, the DM's own ones too (#28: "body.dm .dm-only" used to win and keep them showing) */
+  .userhidden, body.dm section.dm-only.userhidden, body.dm section.userhidden { display:none !important; }
+  #panelsList .prow { display:flex; align-items:center; gap:6px; }
+  #panelsList .prow label { flex:1; min-width:0; }
+  #panelsList .pwhen { display:block; font-size:11px; color:var(--dim); margin:-1px 0 3px 22px; }
+  #panelsList .pgo { padding:1px 6px; font-size:12px; }
+  section.pflash { outline:2px solid var(--accent); outline-offset:2px; transition:outline-color .6s; }
+  #startSec .hint { margin:2px 0 6px; }
   #panelsBtn { position:relative; }
   #panelsBtn i { position:absolute; top:2px; right:4px; min-width:14px; height:14px; border-radius:7px; background:var(--accent); color:#fff; font-size:10px; font-style:normal; line-height:14px; padding:0 3px; }
   #panelsBtn i:empty { display:none; }
-  #panelsPop { position:fixed; z-index:45; width:220px; display:flex; flex-direction:column; }
+  #panelsPop { position:fixed; z-index:45; width:260px; display:flex; flex-direction:column; }
   #panelsPop[hidden] { display:none; }
   #panelsList { display:flex; flex-direction:column; gap:2px; }
   #panelsList label { margin:0; }
@@ -768,7 +775,7 @@
       <div class="hpl" style="margin:0 0 6px">Panels</div>
       <div id="panelsList"></div>
       <div class="row" style="margin:8px 0 0"><button id="panelsShowAll">Show them all</button></div>
-      <div class="hint" style="margin:6px 0 0">Untick a panel to hide it, tick it to bring it back. ✕ on a panel hides it too.</div>
+      <div class="hint" style="margin:6px 0 0">Untick a panel to hide it, tick it to bring it back. ✕ on a panel hides it too. 👁 shows you where a panel is.</div>
     </div>
     <div id="tplPop" class="pop" hidden>
       <div class="tplrow">
@@ -810,6 +817,8 @@
         <div class="row dm-only cbopts"><label class="check" title="Underwater: most melee weapons and ranged attacks have Disadvantage, ranged attacks miss past normal range, everything resists fire"><input type="checkbox" id="optWater"> Under water</label><label class="check" title="Optional rule (Dungeon Master's Guide): melee attacks have Advantage when an ally is on the opposite side of the target"><input type="checkbox" id="optFlank"> Flanking</label><button id="monRest" title="Daily uses, abilities that come back after a rest, Legendary Resistances">🌅 New day</button></div>
       </section>
       <section id="startSec" class="dm-only">
+        <h2>Combat</h2>
+        <div class="hint">Start a fight here: everyone on this map goes into the initiative order, monsters roll at once and players are asked to roll. While the fight is on, this panel is replaced by <b>Initiative</b>.</div>
         <div class="row" style="margin:0"><button id="combatStart" title="Start initiative with every token on this map">⚔ Start combat</button></div>
         <div class="row" style="margin:6px 0 0"><label class="monhp" title="What players see of monsters' and NPCs' health. A token's own &quot;Players see&quot; setting wins.">Players see monster HP <select class="monHp"><option value="bar">a health bar</option><option value="none">nothing</option><option value="numbers">the numbers</option></select></label></div>
         <div class="row dm-only" style="margin:4px 0 0"><label class="check spellok" title="Players' spells wait for you before anything happens: let it happen, say it fails (Counterspell, an antimagic field…), or take it back"><input type="checkbox" class="spellOk"> Players' spells wait for my OK</label></div>

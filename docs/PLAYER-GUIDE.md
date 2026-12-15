@@ -72,6 +72,8 @@ Every panel on the right (My character, Party, Dice, Initiative, your quick roll
 - **⠿** (drag it) moves a panel up or down the sidebar.
 - **✕** hides a panel completely, docked or floating. **🗂 Panels**, on the bar to the left of the map, shows how many are hidden: click it and tick a panel to bring it back, or **Show them all**.
 
+The **🗂 Panels** list also says when the panels that come and go show up (Selected token when you've clicked a token, say). **👁** next to one shows you where it is.
+
 A floating panel only shows when it has something to show: the initiative during a fight, the selected token when one is selected. The layout is remembered on this PC. **View → Put all panels back in the sidebar** resets it, hidden ones included.
 
 ## Table tools

@@ -8,6 +8,12 @@ const PANELS = [
   ['itemSec', 'Items'], ['charSec', 'My character'], ['diceSec', 'Dice'], ['macroSec', 'My quick rolls'], ['addSec', 'Add tokens'], ['chatSec', 'Chat and rolls']
 ];
 const NAME = Object.fromEntries(PANELS);
+// panels that only show at certain times, so unticking one then doesn't seem to do nothing (#27)
+const WHEN = {
+  initSec: 'Shows during a fight: the turn order', startSec: 'Shows outside a fight: ⚔ Start combat', editSec: 'Shows when a token is selected',
+  partySec: 'Shows when characters are on the map', charSec: 'Shows once you have a character', macroSec: 'Shows when you have no character',
+  massSec: 'Rolls many monsters\' attacks at once', handoutSec: 'Pictures and notes you hand out', itemSec: 'Make items and give them out', addSec: 'Monsters, NPCs and tokens for the map'
+};
 let key = '', layout = { order: [], float: {}, hidden: [] }, zTop = 30, started = false, isDM = false;
 const $ = (id) => document.getElementById(id);
 const scroll = () => document.querySelector('aside .scroll');
@@ -62,9 +68,17 @@ function renderMenu() {
   const box = $('panelsList'); if (!box) return; box.innerHTML = '';
   for (const [id, name] of PANELS) {
     if (!mine(id)) continue;
-    const row = document.createElement('label'); row.className = 'check';
+    const row = document.createElement('div'); row.className = 'prow';
+    const lab = document.createElement('label'); lab.className = 'check';
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !layout.hidden.includes(id); cb.onchange = () => setHidden(id, !cb.checked);
-    row.append(cb, document.createTextNode(' ' + name)); box.append(row);
+    lab.append(cb, document.createTextNode(' ' + name));
+    // 👁: show me where it is (scrolls the sidebar to it and outlines it), when it's showing right now
+    const sec = $(id), on = sec && !layout.hidden.includes(id) && showing(sec);
+    const go = document.createElement('button'); go.className = 'pgo'; go.textContent = '👁'; go.disabled = !on;
+    go.title = on ? `Show me the ${name} panel` : layout.hidden.includes(id) ? 'Hidden: tick it to bring it back' : `Not showing right now${WHEN[id] ? ' (' + WHEN[id].toLowerCase() + ')' : ''}`;
+    go.onclick = () => { const s2 = $(id); if (!s2) return; const w = wins.get(id); (w || s2).scrollIntoView({ block: 'nearest', behavior: 'smooth' }); s2.classList.add('pflash'); setTimeout(() => s2.classList.remove('pflash'), 1400); };
+    row.append(lab, go); box.append(row);
+    if (WHEN[id]) { const n = document.createElement('span'); n.className = 'pwhen'; n.textContent = WHEN[id]; box.append(n); }
   }
 }
 function wireMenu() {
