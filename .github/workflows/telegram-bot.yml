@@ -40,11 +40,22 @@ jobs:
           if [ -z "$TELEGRAM_TOKEN" ]; then echo "No TELEGRAM_TOKEN secret yet: see docs/TELEGRAM-BOT.md"; exit 0; fi
           node bot/github.mjs ${{ github.event_name == 'issues' && '--list' || '' }}
       - name: Save the requests list
+        # The list is rebuilt from the issues, so this run's copy is the newest one. Two runs close together (two
+        # requests a few seconds apart) used to clash in "git pull --rebase": now it goes on top of whatever main
+        # has, and tries again if main moved on in the meantime.
         run: |
-          if [ -n "$(git status --porcelain docs/REQUESTS.md)" ]; then
-            git config user.name "tabletop-bot"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -z "$(git status --porcelain docs/REQUESTS.md)" ]; then exit 0; fi
+          git config user.name "tabletop-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp docs/REQUESTS.md "$RUNNER_TEMP/REQUESTS.md"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            cp "$RUNNER_TEMP/REQUESTS.md" docs/REQUESTS.md
+            if [ -z "$(git status --porcelain docs/REQUESTS.md)" ]; then echo "The list on main is already up to date"; exit 0; fi
             git add docs/REQUESTS.md
-            git commit -m "Requests list: updated from the Telegram group"
-            git pull --rebase && git push
-          fi
+            git commit -q -m "Requests list: updated from the Telegram group"
+            if git push -q origin HEAD:main; then echo "Saved"; exit 0; fi
+            echo "main moved on: trying again"; sleep $((i * 5))
+          done
+          exit 1
