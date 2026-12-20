@@ -20,3 +20,6 @@ desktop.ini
 
 # test screenshots
 undefined/
+
+# the automatic build's working files (.github/workflows/build-requests.yml)
+.build/

@@ -102,6 +102,29 @@ Every request is a GitHub issue with the **feature-request** label.
 
 The list `docs/REQUESTS.md` is committed by GitHub itself, so in GitHub Desktop click **Fetch origin / Pull origin** before you commit, as GitHub Desktop will remind you.
 
+## Automatic builds: /buildrelease (just for you)
+
+The group's owner can have Claude build the open requests straight from Telegram. Nobody else can: not members, not other admins.
+
+- **/buildrelease** builds every open request; **/buildrelease 31 32** builds just those. Send it in a private chat with the bot, so the reports come to you rather than the group. The bot says when it starts, and reports when it's done (often 20–60 minutes): what it built, what it skipped and why, whether the tests pass, and a link to the changes.
+- **/release** ships it: the changes go into `main`, the version is tagged, the installers build, and the group gets the usual announcement. The requests close by themselves.
+- **/discard** throws the build away; the requests stay open.
+
+How it works: `/buildrelease` starts the **Build requests** workflow (`.github/workflows/build-requests.yml`). Claude Code reads the requests and their `/add` notes, builds them following `CLAUDE.md` and `.github/build-requests.md`, writes tests and runs them all, updates the guides and the changelog, and bumps the version. The workflow then opens a pull request "Release X.Y.Z". When a request is unclear, Claude skips it and asks a question on the request instead of guessing; answer with `/add <number> your answer` and the next `/buildrelease` picks it up. The workflow can also be run by hand: **Actions → Build requests → Run workflow**.
+
+It runs on your Claude plan, not a paid API: each build uses your plan's usage, the same as chatting with Claude. A big request can run into the usage limit partway; the build then reports that it stopped, nothing is changed, and you can run it again later. GitHub Actions is free for this public repository.
+
+### Setting it up (once)
+
+1. **Claude Code on your PC.** In PowerShell: `irm https://claude.ai/install.ps1 | iex`. Open a new PowerShell window and run `claude setup-token`. It opens your browser to sign in with your Claude account, then prints a long token (it lasts a year: put a reminder in your calendar). Copy it.
+2. **The token in GitHub.** In the VTT repository: **Settings → Secrets and variables → Actions → New repository secret**. Name `CLAUDE_CODE_OAUTH_TOKEN`, paste the token, **Add secret**.
+3. **Let the workflow open pull requests.** **Settings → Actions → General → Workflow permissions:** tick **Allow GitHub Actions to create and approve pull requests**, then **Save**.
+4. **More permissions for the bot's GitHub token.** **Settings (your picture) → Developer settings → Personal access tokens → Fine-grained tokens → Tabletop bot → Edit**. Under **Repository permissions** set **Actions: Read and write**, **Contents: Read and write**, **Pull requests: Read and write** (keep **Issues: Read and write**). **Update**. The token itself doesn't change, so Cloudflare needs nothing new for it.
+5. **The new bot in Cloudflare.** Paste the new `bot/worker.js` into the Worker (**Edit code**, replace everything, **Deploy**), as in *When the bot changes* above. Then open `https://<your worker>.workers.dev/setup?key=<WEBHOOK_SECRET>` once.
+6. **Optional:** the owner is whoever created the group. To pick someone else (or yourself, if you didn't create it), add a text variable `BOT_OWNER_ID` in the Worker with the Telegram user id (several: separate them with commas).
+
+Then send the bot `/help` in a private chat: the owner commands show at the bottom.
+
 ## If something's wrong
 
 - **No answer at all:** open the Worker's `/setup?key=…` address again. Its last line shows Telegram's view, including any error.

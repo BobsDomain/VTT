@@ -7,6 +7,8 @@
 //   TELEGRAM_CHAT_ID (text)     the group's id, e.g. -944196680
 //   REQUESTS_PER_DAY (text)     optional: requests per person per day (default 10, 0 = no limit; group admins have none)
 //   GITHUB_REPOSITORY (text)    BobsDomain/VTT
+//   BOT_OWNER_ID (text)         optional: the Telegram user id allowed /buildrelease, /release, /discard (default: the
+//                               group's creator). The token then also needs Contents, Pull requests and Actions: read and write
 // Then open https://<your worker>.workers.dev/setup?key=<WEBHOOK_SECRET> once: it points Telegram at the Worker.
 
 // ----- made by bot/build.mjs from core.mjs and worker.mjs: change those, then run node bot/build.mjs -----
@@ -21,11 +23,15 @@
 //   /new              what's in the latest release      (also "what's new?")
 //   /download         the download links                 (also "where do I download it?")
 //   /help             these commands
+// The owner only (the group's creator, or BOT_OWNER_ID):
+//   /buildrelease [n…] Claude Code builds the open requests (or just these) into a pull request: build-requests.yml
+//   /release           merges that pull request and tags its version, which builds and announces the release
+//   /discard           closes it unmerged
 
 const LABEL = 'feature-request', PLANNED = 'planned', DONE = 'done';
 const MIN_LEN = 10;
 
-function createBot({ telegramToken, githubToken, repo, chats, perDay }) {
+function createBot({ telegramToken, githubToken, repo, chats, perDay, ownerId }) {
   // requests per person per day (REQUESTS_PER_DAY, default 10; 0 = no limit). The group's owner and admins have no limit.
   const PER_DAY = perDay == null || String(perDay).trim() === '' || isNaN(Number(perDay)) ? 10 : Number(perDay);
   const CHATS = String(chats || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -84,6 +90,52 @@ function createBot({ telegramToken, githubToken, repo, chats, perDay }) {
     for (const c of CHATS) { try { const s = await tg('getChatMember', { chat_id: c, user_id: u.id }); if (['creator', 'administrator'].includes(s.status)) return true; } catch { /* not there */ } }
     return false;
   }
+  // the owner: BOT_OWNER_ID if it's set, otherwise whoever created the group (admins aren't enough)
+  async function isOwner(u) {
+    if (String(ownerId || '').trim()) return String(ownerId).split(',').map((x) => x.trim()).includes(String(u.id));
+    for (const c of CHATS) { try { const s = await tg('getChatMember', { chat_id: c, user_id: u.id }); if (s.status === 'creator') return true; } catch { /* not there */ } }
+    return false;
+  }
+
+  // ----- the owner's automatic builds: /buildrelease, /release, /discard -----
+  const BUILD = 'build-requests.yml';
+  const runLink = (r) => `<a href="${r.html_url}">the build's log</a>`;
+  async function buildPR() { // the newest open pull request made by a build (its branch is build/vX.Y.Z-n)
+    const prs = (await gh('GET', `/repos/${repo}/pulls?state=open&per_page=50`)) || [];
+    return prs.filter((p) => p.head && /^build\//.test(p.head.ref)).sort((a, b) => b.number - a.number)[0] || null;
+  }
+  async function onBuild(m, rest) {
+    const runs = [];
+    for (const st of ['in_progress', 'queued']) runs.push(...(((await gh('GET', `/repos/${repo}/actions/workflows/${BUILD}/runs?status=${st}&per_page=5`)) || {}).workflow_runs || []));
+    if (runs.length) return reply(m, `A build is already running: ${runLink(runs[0])}. I'll report when it's done.`);
+    const pr = await buildPR();
+    if (pr) return reply(m, `<a href="${pr.html_url}">${esc(pr.title)}</a> is still waiting. Send <b>/release</b> to ship it or <b>/discard</b> to throw it away, then build again.`);
+    const nums = (rest.match(/\d+/g) || []).slice(0, 20);
+    await gh('POST', `/repos/${repo}/actions/workflows/${BUILD}/dispatches`, { ref: 'main', inputs: { issues: nums.join(' '), chat: String(m.chat.id) } });
+    return reply(m, `🔨 Starting the build${nums.length ? ` of ${nums.map((n) => '#' + n).join(', ')}` : ''}…`);
+  }
+  async function onRelease(m) {
+    const pr = await buildPR();
+    if (!pr) return reply(m, 'No build is waiting. <b>/buildrelease</b> makes one.');
+    const v = (/Release\s+v?(\d+\.\d+\.\d+)/.exec(pr.title) || [])[1];
+    if (!v) return reply(m, `I can't tell the version from <a href="${pr.html_url}">${esc(pr.title)}</a>.`);
+    if (await gh('GET', `/repos/${repo}/git/ref/tags/v${v}`)) return reply(m, `v${v} has been released already. <b>/discard</b> this build and build again.`);
+    const fixes = (String(pr.body || '').match(/^Fixes #\d+$/gm) || []).join('\n');
+    let merged;
+    try { merged = await gh('PUT', `/repos/${repo}/pulls/${pr.number}/merge`, { merge_method: 'squash', commit_title: `v${v}`, commit_message: fixes }); }
+    catch (e) { return reply(m, `I couldn't merge <a href="${pr.html_url}">${esc(pr.title)}</a> (${esc(e.message.slice(0, 160))}). Have a look on GitHub.`); }
+    await gh('POST', `/repos/${repo}/git/refs`, { ref: `refs/tags/v${v}`, sha: merged.sha });
+    await gh('DELETE', `/repos/${repo}/git/refs/heads/${pr.head.ref}`).catch(() => {});
+    return reply(m, `🚀 <b>Releasing v${esc(v)}</b>. The installers build now (about 15 minutes), and the group gets the announcement when it's out: https://github.com/${repo}/actions`);
+  }
+  async function onDiscard(m) {
+    const pr = await buildPR();
+    if (!pr) return reply(m, 'No build is waiting.');
+    await gh('PATCH', `/repos/${repo}/pulls/${pr.number}`, { state: 'closed' });
+    await gh('DELETE', `/repos/${repo}/git/refs/heads/${pr.head.ref}`).catch(() => {});
+    return reply(m, `🗑 Threw away <a href="${pr.html_url}">${esc(pr.title)}</a>. The requests are still open.`);
+  }
+
   // more detail for an existing request: a comment on its issue, so nothing said in the group is lost
   async function addDetail(i, u, text) {
     await gh('POST', `/repos/${repo}/issues/${i.number}/comments`, { body: `${text}\n\n---\nMore from **${who(u)}${u.username ? ` (@${u.username})` : ''}** in Telegram` });
@@ -152,6 +204,8 @@ function createBot({ telegramToken, githubToken, repo, chats, perDay }) {
   }
   const HELP = '<b>Tabletop bot</b>\n/request <i>your idea</i>: ask for a feature\n/newrequest <i>your idea</i>: a separate request, even if it looks like one already asked\n/add <i>12 more detail</i>: add to request #12\n/requests: what\'s been asked\n/upvote <i>12</i>: vote for #12\n/status <i>12</i>: where #12 stands\n/new: what\'s in the latest version\n/download: where to get the apps';
 
+  const OWNER_HELP = '\n\n<b>Just for you</b>\n/buildrelease: build every open request into the next version (or <i>/buildrelease 31 32</i> for some)\n/release: ship the build that\'s waiting\n/discard: throw it away';
+
   // ----- one message -----
   async function allowed(m) {
     if (CHATS.includes(String(m.chat.id))) return true;
@@ -182,7 +236,11 @@ function createBot({ telegramToken, githubToken, repo, chats, perDay }) {
         else if (c === 'upvote' || c === 'vote') await onStatus(m, n, true);
         else if (c === 'new' || c === 'whatsnew' || c === 'changes') await onNew(m);
         else if (c === 'download' || c === 'downloads' || c === 'get') await onDownload(m);
-        else if (c === 'help' || c === 'start') await reply(m, HELP);
+        else if (['buildrelease', 'build', 'release', 'discard'].includes(c)) {
+          if (!(await isOwner(m.from))) return reply(m, 'Only the owner can do that.');
+          if (c === 'release') await onRelease(m); else if (c === 'discard') await onDiscard(m); else await onBuild(m, rest);
+        }
+        else if (c === 'help' || c === 'start') await reply(m, HELP + (m.chat.type === 'private' && (await isOwner(m.from)) ? OWNER_HELP : ''));
         return;
       }
       // plain questions: only when they're asked of the bot (a mention, a reply to it, a private chat, or a question mark)
@@ -211,7 +269,7 @@ function createBot({ telegramToken, githubToken, repo, chats, perDay }) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    const bot = () => createBot({ telegramToken: env.TELEGRAM_TOKEN, githubToken: env.GITHUB_TOKEN, repo: env.GITHUB_REPOSITORY || 'BobsDomain/VTT', chats: env.TELEGRAM_CHAT_ID, perDay: env.REQUESTS_PER_DAY });
+    const bot = () => createBot({ telegramToken: env.TELEGRAM_TOKEN, githubToken: env.GITHUB_TOKEN, repo: env.GITHUB_REPOSITORY || 'BobsDomain/VTT', chats: env.TELEGRAM_CHAT_ID, perDay: env.REQUESTS_PER_DAY, ownerId: env.BOT_OWNER_ID });
     // one-time setup: Telegram sends messages here from now on, and the command list shows in the chat's menu
     if (req.method === 'GET' && url.pathname === '/setup') {
       if (!env.WEBHOOK_SECRET || url.searchParams.get('key') !== env.WEBHOOK_SECRET) return new Response('Add ?key= with your WEBHOOK_SECRET', { status: 403 });

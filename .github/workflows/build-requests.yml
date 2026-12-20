@@ -1,0 +1,148 @@
+# The owner's /buildrelease in Telegram: Claude Code builds the open requests, the tests run, and the changes become a
+# pull request "Release X.Y.Z". The bot reports back in the chat the build was asked from; /release there merges it and
+# tags the version (which runs release.yml), /discard closes it. Can also be run by hand from the Actions tab.
+# Needs the CLAUDE_CODE_OAUTH_TOKEN secret (claude setup-token, on Rob's Claude plan) and, in Settings → Actions →
+# General, "Allow GitHub Actions to create and approve pull requests". See docs/TELEGRAM-BOT.md.
+name: Build requests
+
+on:
+  workflow_dispatch:
+    inputs:
+      issues:
+        description: 'Request numbers to build, e.g. "31 32" (empty: every open request)'
+        required: false
+        default: ''
+      chat:
+        description: 'Telegram chat to report to (empty: the group)'
+        required: false
+        default: ''
+
+concurrency:
+  group: build-requests
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+      BUILD_CHAT: ${{ inputs.chat }}
+      ISSUES: ${{ inputs.issues }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Which requests
+        id: gather
+        run: |
+          node scripts/build-requests.mjs gather "$ISSUES"
+          git describe --tags --abbrev=0 --match 'v*' | sed 's/^v//' > .build/last-version
+          echo "Last release: $(cat .build/last-version)"
+      - name: Nothing to build
+        if: steps.gather.outputs.count == '0'
+        run: |
+          node scripts/build-requests.mjs tell "🔨 No open requests to build${ISSUES:+ (asked for: ${ISSUES//[^0-9 ]/})}."
+      - name: Say it started
+        if: steps.gather.outputs.count != '0'
+        run: |
+          node scripts/build-requests.mjs tell "🔨 Building ${{ steps.gather.outputs.list }}. This takes a while (often 20–60 minutes); I'll post here when it's ready."
+
+      # what Claude and the tests need: the server's packages, Playwright for the screen tests and the PDF guides
+      - name: Install
+        if: steps.gather.outputs.count != '0'
+        run: |
+          for i in 1 2 3; do npm ci --ignore-scripts && break; echo "retrying in 20 seconds…"; sleep 20; done
+          npm install --no-save --ignore-scripts playwright@1.55.0
+          npx playwright install --with-deps chromium
+          pip install markdown playwright
+          python -m playwright install chromium
+
+      - name: Claude builds the requests
+        id: claude
+        if: steps.gather.outputs.count != '0'
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: 'Follow the instructions in .github/build-requests.md. The requests are in .build/requests.md.'
+          claude_args: '--max-turns 400 --allowedTools "Bash,Read,Write,Edit,MultiEdit,Glob,Grep,TodoWrite"'
+
+      - name: What was built
+        id: result
+        if: steps.gather.outputs.count != '0'
+        run: |
+          if [ -f .build/result.json ]; then
+            node -e "const r=require('./.build/result.json'); const n=(r.built||[]).length; console.log('built', n, 'version', r.version); require('fs').appendFileSync(process.env.GITHUB_OUTPUT, 'built='+n+'\nversion='+(r.version||'')+'\nfixes='+(r.built||[]).map(b=>b.issue).join(' ')+'\n')"
+          else echo "built=0" >> "$GITHUB_OUTPUT"; fi
+          # never part of a build: the bot's list, the workflows, this build's own files
+          git checkout -- docs/REQUESTS.md .github 2>/dev/null || true
+          git clean -fdq .github
+          git status --short
+
+      - name: The tests
+        id: tests
+        if: steps.result.outputs.built != '0' && steps.result.outputs.built != ''
+        continue-on-error: true
+        run: bash tests/run.sh
+
+      - name: The pull request
+        id: pr
+        if: steps.result.outputs.built != '0' && steps.result.outputs.built != ''
+        run: |
+          v="${{ steps.result.outputs.version }}"; branch="build/v$v-${{ github.run_number }}"
+          git config user.name "tabletop-build"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -A
+          git reset -q -- .build 2>/dev/null || true
+          fixes=$(for n in ${{ steps.result.outputs.fixes }}; do echo "Fixes #$n"; done)
+          git commit -q -m "v$v" -m "$fixes"
+          git push -q origin "$branch"
+          node -e "
+            const r=require('./.build/result.json');
+            const b=['Built by /buildrelease from Telegram.',''];
+            for (const x of r.built||[]) b.push('- **#'+x.issue+' '+(x.title||'')+'**: '+(x.summary||''));
+            if ((r.skipped||[]).length) { b.push('','Skipped:'); for (const x of r.skipped) b.push('- #'+x.issue+': '+(x.question||'')); }
+            b.push('','Tests: '+('${{ steps.tests.outcome }}'==='success'?'all pass':'**failed**, see the run'));
+            if (r.worker_paste) b.push('','The bot changed: paste bot/worker.js into Cloudflare after releasing.');
+            if (r.notes) b.push('','Notes: '+r.notes);
+            b.push('',...(r.built||[]).map(x=>'Fixes #'+x.issue));
+            require('fs').writeFileSync('.build/pr.md', b.join('\n'));"
+          url=$(gh pr create --base main --head "$branch" --title "Release $v" --body-file .build/pr.md)
+          echo "url=$url" >> "$GITHUB_OUTPUT"; echo "$url"
+
+      - name: Ask about the skipped requests
+        if: always() && steps.gather.outputs.count != '0' && hashFiles('.build/result.json') != ''
+        continue-on-error: true
+        run: node scripts/build-requests.mjs ask
+
+      - name: Report
+        if: always() && steps.gather.outputs.count != '0'
+        env:
+          PR_URL: ${{ steps.pr.outputs.url }}
+          TESTS_OUTCOME: ${{ steps.tests.outcome }}
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+        run: node scripts/build-requests.mjs report
+
+      - name: Keep Claude's screenshots and notes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-notes
+          path: .build/
+          if-no-files-found: ignore
