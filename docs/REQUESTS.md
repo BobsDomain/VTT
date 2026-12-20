@@ -4,7 +4,6 @@ Feature requests sent to the Tabletop Telegram bot (`/request`). The bot keeps t
 
 | # | Request | Votes | Status |
 | --- | --- | --- | --- |
-| [#31](https://github.com/BobsDomain/VTT/issues/31) | Add the option to set the timeout duration of a map ping from 1s to 10s | 1 | 💡 Requested |
 | [#1](https://github.com/BobsDomain/VTT/issues/1) | Cone spells always originate from the caster | 1 | ✅ Done |
 | [#2](https://github.com/BobsDomain/VTT/issues/2) | Healer needs a view for all players and DM would need to see all player HP as well | 1 | ✅ Done |
 | [#3](https://github.com/BobsDomain/VTT/issues/3) | Option to hide hp bar of npcs | 1 | ✅ Done |
@@ -35,3 +34,4 @@ Feature requests sent to the Tabletop Telegram bot (`/request`). The bot keeps t
 | [#28](https://github.com/BobsDomain/VTT/issues/28) | The Items panel can be toggled on and off but the actual panel does not disappear accordin | 1 | ✅ Done |
 | [#29](https://github.com/BobsDomain/VTT/issues/29) | The players need a way to put down important information. such as somewhere to keep import | 1 | ✅ Done |
 | [#30](https://github.com/BobsDomain/VTT/issues/30) | Need to have session ID's or something setup on the DM side. this would allow the DM to ru | 1 | ✅ Done |
+| [#31](https://github.com/BobsDomain/VTT/issues/31) | Add the option to set the timeout duration of a map ping from 1s to 10s | 1 | ✅ Done |
