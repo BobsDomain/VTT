@@ -12,6 +12,8 @@ import { createFx, SPELLS, LIVE_CONDITIONS } from './fx.js';
 import { createLife } from './life.js';
 import { initPanels, resetPanels } from './panels.js';
 import { createMass } from './mass.js';
+import { createCampaigns } from './campaigns.js';
+import { createNotes } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c'), ctx = canvas.getContext('2d');
@@ -22,7 +24,7 @@ const dmKey = params.get('dm') || '';
 let ws, me = { name: '', isDM: false };
 let scenes = {}, order = [], active = null, editing = null;
 let mode = 'play', tool = 'select', terrain = 'stone', propKind = 'door', propRot = 0, brush = 1;
-let selected = null, hover = null, players = [], mass = null; // mass: the DM's mass attacks panel (#25)
+let selected = null, hover = null, players = [], mass = null, camps = null, notesUi = null; // camps: campaigns (#30), notesUi: notes (#29) // mass: the DM's mass attacks panel (#25)
 const view = { x: 0, y: 0, zoom: 1 };
 const imgCache = {};
 const undoStack = [], redoStack = [];
@@ -80,6 +82,7 @@ function onMessage(msg) {
       const st = msg.state;
       if (st.table) { table = st.table; syncMonHp(); }
       handouts = st.handouts || []; renderHandouts();
+      if (camps) camps.welcome(st); if (notesUi) notesUi.set(st.notes || []);
       audioLib = st.audio || []; soundNow = st.sound || { music: null, amb: [] }; snd.apply(soundNow, st.now); renderSound();
       encounters = st.encounters || [];
       effectLists = st.effects || null; buildFxForm();
@@ -162,6 +165,10 @@ function onMessage(msg) {
     case 'inventory': myItems = msg.items || []; renderChar(); break;
     case 'items': dmItems = msg.items || {}; renderItemList(); break;
     case 'massResult': if (mass) mass.show(msg); break;
+    case 'campaigns': if (camps) camps.list(msg.list); break;
+    case 'campaignName': if (camps) camps.name(msg.name); break;
+    case 'campaignChanged': if (camps) camps.changed(msg.name); else location.reload(); break;
+    case 'notes': if (notesUi) notesUi.set(msg.notes); break;
     case 'inventories': dmInv = msg.inventories || {}; renderItemList(); break;
     case 'zones': if (s) { s.zones = msg.zones || {}; draw(); } break;
     case 'sceneFlags': if (s) { s.underwater = msg.underwater; s.flanking = msg.flanking; if (msg.sceneId === editing) { $('optWater').checked = !!msg.underwater; $('optFlank').checked = !!msg.flanking; } } break;
@@ -4098,3 +4105,5 @@ mass = createMass({
   send: (m) => sendMsg(m), scene: () => sc(), sceneId: () => editing, selected: () => (selected && sc() ? sc().tokens[selected] : null),
   monsterOf: (t) => (monsters ? monsterOf(t) : null), fx: () => globalThis.monsterFx
 });
+camps = createCampaigns({ send: (m) => sendMsg(m), isDM: () => !!me.isDM });
+notesUi = createNotes({ send: (m) => sendMsg(m), isDM: () => !!me.isDM, myName: () => me.name, toast: (t) => toast(t, 5000) });

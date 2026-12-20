@@ -2,6 +2,18 @@
 
 All notable changes to Tabletop. Newest first. Each version's section is used as the release notes on GitHub.
 
+## [1.26.0] - 2026-12-20
+
+### Added
+- **Campaigns (#30):** the DM can run several games, each with its own maps, characters, items, handouts, encounters, notes and chat.
+  - **📜** at the top left lists them: **▶ Play this one** switches the whole table, and every screen reloads into the other campaign without anyone rejoining.
+  - **New campaign** starts with an empty map, and can bring the players' characters along. Campaigns can be renamed, and deleted ones are kept in the data folder just in case.
+  - The token library, music, passcode and dice skins are shared by every campaign. Everything you had before is your first campaign.
+  - **Back up table** now saves every campaign, and **Restore** puts them all back.
+- **Notes for everyone (#29):** a new **Notes** panel keeps the names, places, things and quests worth remembering, with each campaign.
+  - Share a note with the party (anyone can add to it) or keep it to yourself; private notes are seen by nobody else, not even the DM.
+  - Filter by 👤 People, 📍 Places, 🗝️ Things, 📜 Quests, or search; everyone is told when a shared note is added or changed.
+
 ## [1.25.2] - 2026-12-15
 
 ### Fixed

@@ -111,6 +111,10 @@ Full walkthroughs: **[DM guide](docs/DM-GUIDE.md)** · **[Player guide](docs/PLA
 **Handouts**
 - Letters, pictures and clues popped up on everyone's screen or just one player's, kept to read again
 
+**Campaigns and notes**
+- Several campaigns on one table, each with its own maps, characters, handouts and notes; switch and every screen follows
+- Notes for the names, places and clues worth remembering: shared with the party or kept to yourself
+
 **Encounters**
 - Encounter builder with the 334 monsters of the 2014 rules (SRD 5.1): pick a fight for your party's level and see how hard it is (Easy to Deadly), then place it on the map
 - Stat blocks with clickable attacks and damage rolls

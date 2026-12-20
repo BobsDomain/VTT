@@ -131,8 +131,13 @@ async function backup() {
   const { filePath } = await dialog.showSaveDialog(win, { title: 'Back up table', defaultPath: `tabletop-backup-${stamp}.json`, filters: [{ name: 'Tabletop backup', extensions: ['json'] }] });
   if (!filePath) return;
   try {
-    // state.json references uploaded images by name; copy them alongside the backup
-    fs.copyFileSync(path.join(dataDir, 'state.json'), filePath);
+    // state.json (the campaign being played) references uploaded images by name; copy them alongside the backup.
+    // Since 1.26 the other campaigns (data/campaigns) go into the same file, under otherCampaigns.
+    const data = JSON.parse(fs.readFileSync(path.join(dataDir, 'state.json'), 'utf8'));
+    const campDir = path.join(dataDir, 'campaigns'), others = [];
+    if (fs.existsSync(campDir)) for (const f of fs.readdirSync(campDir)) if (/\.json$/.test(f)) { try { others.push(JSON.parse(fs.readFileSync(path.join(campDir, f), 'utf8'))); } catch { /* a broken file stays out */ } }
+    if (others.length) data.otherCampaigns = others;
+    fs.writeFileSync(filePath, JSON.stringify(data));
     const imgDir = filePath.replace(/\.json$/i, '') + '-images';
     fs.mkdirSync(imgDir, { recursive: true });
     for (const f of fs.readdirSync(path.join(dataDir, 'uploads'))) fs.copyFileSync(path.join(dataDir, 'uploads', f), path.join(imgDir, f));
@@ -153,8 +158,8 @@ async function restore() {
   const hasImages = fs.existsSync(imgDir);
   const { response } = await dialog.showMessageBox(win, {
     type: 'warning', buttons: ['Restore', 'Cancel'], defaultId: 1, cancelId: 1, title: 'Restore from backup',
-    message: `Replace everything on the table with this backup (${maps} map${maps === 1 ? '' : 's'})?`,
-    detail: `${file}\n\nYour current maps, tokens and rolls are saved first as a safety copy in the data folder (before-restore-…json), so you can go back.` +
+    message: `Replace everything on the table with this backup (${maps} map${maps === 1 ? '' : 's'}${data.otherCampaigns ? ` and ${data.otherCampaigns.length} more campaign${data.otherCampaigns.length === 1 ? '' : 's'}` : ''})?`,
+    detail: `${file}\n\nYour current campaigns (maps, tokens, characters, notes and rolls) are saved first as a safety copy in the data folder (before-restore-…), so you can go back.` +
       (hasImages ? '' : `\n\nThe backup's image folder (${path.basename(imgDir)}) wasn't found next to it: maps and tokens using uploaded images will show without them.`)
   });
   if (response !== 0) return;
@@ -163,7 +168,13 @@ async function restore() {
     await server.close(); server = null;
     const stateFile = path.join(dataDir, 'state.json');
     if (fs.existsSync(stateFile)) fs.copyFileSync(stateFile, path.join(dataDir, `before-restore-${stamp}.json`));
-    fs.copyFileSync(file, stateFile);
+    // the campaigns not being played: the current ones are kept aside, the backup's put in their place
+    const campDir = path.join(dataDir, 'campaigns');
+    if (fs.existsSync(campDir)) fs.renameSync(campDir, path.join(dataDir, `before-restore-${stamp}-campaigns`));
+    const others = Array.isArray(data.otherCampaigns) ? data.otherCampaigns : [];
+    delete data.otherCampaigns;
+    if (others.length) { fs.mkdirSync(campDir, { recursive: true }); for (const c of others) if (c && c.campaign && c.campaign.id) fs.writeFileSync(path.join(campDir, String(c.campaign.id).replace(/[^a-z0-9]/gi, '') + '.json'), JSON.stringify(c)); }
+    fs.writeFileSync(stateFile, JSON.stringify(data));
     if (hasImages) { const up = path.join(dataDir, 'uploads'); fs.mkdirSync(up, { recursive: true }); for (const f of fs.readdirSync(imgDir)) fs.copyFileSync(path.join(imgDir, f), path.join(up, f)); }
   } catch (e) { dialog.showErrorBox('Restore failed', e.message); }
   // start the table again on the same port, with the restored data

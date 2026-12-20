@@ -14,7 +14,7 @@ Everything you need to run a session in Tabletop: starting the server, getting p
 
 **Updates:** when a new version is out, Tabletop DM tells you once a day (or **Help → Check for updates…**). Download the new installer and run it over the old version.
 
-Your maps, tokens, token library and rolls save automatically to `%APPDATA%\Tabletop DM\data`. **File → Back up table** saves a copy, and **File → Restore from backup…** puts one back (it saves a safety copy of the current table first); **File → Open data folder** shows it. Updating to a new version keeps all of it.
+Your maps, tokens, token library and rolls save automatically to `%APPDATA%\Tabletop DM\data`. **File → Back up table** saves a copy of every campaign, and **File → Restore from backup…** puts one back (it saves a safety copy of the current campaigns first); **File → Open data folder** shows it. Updating to a new version keeps all of it.
 
 ## Get players connected
 
@@ -111,6 +111,24 @@ The chat box is at the bottom of the right-hand panel. Type and press Enter: it 
 - `/r 2d6+3` rolls from the chat box.
 
 **Character sheets:** select a player's token and paste their D&D Beyond character link (e.g. `https://www.dndbeyond.com/characters/12345678`) in the token panel. Then 📜 Sheet, the 📜 in the initiative list, or double-clicking the token opens it in the browser. Players can set their own.
+
+## Campaigns
+
+Run more than one game: each **campaign** keeps its own maps, players' characters, items, handouts, encounters, notes and chat. The token library, music and sounds, the table passcode, blocked players and dice skins are shared by all of them. Everything you had before 1.26 is your first campaign, **My campaign**.
+
+Click **📜** (the campaign's name) at the top left:
+- **▶ Play this one** opens another campaign. Everyone's screen reloads into it; players stay connected, nobody has to rejoin.
+- **New campaign:** type a name and click **Start it**. It starts with one empty map. Tick **Bring the players' characters along** for a new adventure with the same party; otherwise players bring their characters in again from D&D Beyond.
+- **Rename** any campaign. **Delete** one you're not playing; its file is kept in the data folder under `campaigns\deleted`, in case.
+
+Players see the campaign's name at the top of their screen.
+
+## Notes
+
+The **Notes** panel is a place for the names, places, things and quests worth remembering, kept with the campaign. Click **+ Note**, give it a title, pick 👤 Person, 📍 Place, 🗝️ Thing, 📜 Quest or 📝 Other, and write what matters.
+- **Share with the party** (ticked to start with) puts it in everyone's Notes, and anyone at the table can add to it. Untick it to keep the note to yourself: your private notes are yours alone, and players' private notes are theirs (you don't see them).
+- The chips above the list show one kind at a time; the search box finds words anywhere in a note. Click a note to read all of it, see who wrote and changed it, **Edit** or **Delete** it. You can delete any shared note; players can delete their own.
+- When someone adds or changes a shared note, everyone gets a short message saying so.
 
 ## Handouts
 

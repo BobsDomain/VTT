@@ -109,6 +109,16 @@ The DM can play music and ambience (rain, a crackling fire, a tavern band) for t
 
 When the DM sets the weather (rain, snow, fog…) you'll see it over the map. If the moving weather bothers you, untick **Show moving weather** under **🔊**. If the map runs slowly on your PC, set **Map look** there to **Lit, nothing moving**, or **Classic**.
 
+## Notes
+
+Keep track of who's who: the **Notes** panel holds the names, places, things and quests worth remembering, for this campaign.
+- Click **+ Note**, give it a title (*Lord Varrick*, *The old mill*), pick a kind, and write what you learned.
+- **Share with the party** (ticked to start with) puts it in everyone's Notes, and anyone can add to it with **Edit**. Untick it to keep the note just for you: nobody else sees it, not even the DM.
+- Use the chips (👤 People, 📍 Places…) or the search box to find a note again. Click one to read all of it.
+- When someone adds or changes a shared note, you get a short message saying so.
+
+Your DM may run more than one campaign; the one you're in shows at the top of your screen. Each keeps its own notes, so your notes from one game don't clutter another.
+
 ## Handouts
 
 When the DM shows you a handout (a letter, a picture, a clue), it pops up on your screen. It stays under **Handouts** on the right; click it to read it again.

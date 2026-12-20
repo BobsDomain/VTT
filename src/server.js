@@ -14,7 +14,7 @@ const FX = require('../public/js/monsterfx.js');
 const SUMS = require('./summons');
 const ddb = require('./ddb');
 
-const VERSION = '1.25.2';
+const VERSION = '1.26.0';
 const PUBLIC = path.join(__dirname, '..', 'public');
 const VISION = require(path.join(PUBLIC, 'js', 'vision.js'));
 const CATALOG = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'catalog.json'), 'utf8'));
@@ -215,6 +215,52 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
       fs.writeFileSync(stateFile + '.tmp', JSON.stringify(state));
       fs.renameSync(stateFile + '.tmp', stateFile);
     } catch (e) { console.error('Save failed:', e.message); }
+  }
+
+  // ---------- campaigns (1.26, request #30) ----------
+  // The campaign being played lives in state.json as always; the others wait in data/campaigns/<id>.json.
+  // Each has its own maps, characters, items, handouts, encounters, notes and chat; what's listed in SHARED belongs to the table.
+  const campaignsDir = path.join(dataDir, 'campaigns');
+  const SHARED = ['library', 'audio', 'passcode', 'blocked', 'pins', 'diceSkins', 'macros'];
+  if (!state.campaign || !state.campaign.id) { state.campaign = { id: uid(), name: 'My campaign', created: Date.now() }; }
+  state.notes = state.notes && typeof state.notes === 'object' ? state.notes : {};
+  delete state.otherCampaigns; // a backup's other campaigns, if one was copied in by hand
+  const campFile = (id) => path.join(campaignsDir, String(id).replace(/[^a-z0-9]/gi, '') + '.json');
+  const campInfo = (st, active) => ({ id: st.campaign.id, name: st.campaign.name, active, maps: Object.keys(st.scenes || {}).length,
+    characters: Object.values(st.characters || {}).map((c) => c.name).filter(Boolean).slice(0, 8), played: st.campaign.played || st.campaign.created || 0 });
+  function campaignList() {
+    const list = [campInfo(state, true)];
+    try {
+      for (const f of fs.readdirSync(campaignsDir)) if (/\.json$/.test(f)) {
+        try { const st = JSON.parse(fs.readFileSync(path.join(campaignsDir, f), 'utf8')); if (st && st.campaign && st.campaign.id && st.campaign.id !== state.campaign.id) list.push(campInfo(st, false)); } catch { /* a broken file: left alone */ }
+      }
+    } catch { /* no other campaigns yet */ }
+    return list.sort((a, b) => (b.active - a.active) || (b.played - a.played));
+  }
+  // anything half-done belongs to the campaign being put away: questions waiting for answers, moves, vision updates
+  function dropLive() {
+    for (const [, p] of prompts) clearTimeout(p.timer); prompts.clear();
+    pendingMoves.clear(); for (const [, t] of visionTimers) clearTimeout(t); visionTimers.clear();
+    fogArrays.clear(); sights.clear();
+  }
+  // put the campaign being played away and play another (st: a state loaded from its file, or a new one)
+  function playCampaign(st, name) {
+    Object.values(state.scenes).forEach(syncFog);
+    fs.mkdirSync(campaignsDir, { recursive: true });
+    state.campaign.played = Date.now();
+    const away = campFile(state.campaign.id);
+    fs.writeFileSync(away + '.tmp', JSON.stringify(state)); fs.renameSync(away + '.tmp', away);
+    const keep = Object.fromEntries(SHARED.map((k) => [k, state[k]]));
+    dropLive();
+    for (const k of Object.keys(state)) delete state[k];
+    Object.assign(state, st, keep);
+    state.notes = state.notes && typeof state.notes === 'object' ? state.notes : {};
+    state.campaign.played = Date.now();
+    saveNow();
+    try { fs.unlinkSync(campFile(state.campaign.id)); } catch { /* a new one has no file */ }
+    // everyone's screen opens the campaign afresh
+    clients().forEach((c) => send(c, { type: 'campaignChanged', name: state.campaign.name }));
+    console.log(`Campaign: now playing "${state.campaign.name}"${name ? ` (was "${name}")` : ''}`);
   }
 
   // ---------- HTTP ----------
@@ -1640,8 +1686,8 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
   }
   function viewFor(u) {
     const effects = u.isDM ? { presets: FEATS.PRESETS.map((x) => ({ name: x.name, dc: x.dc, save: x.save })), spells: Object.entries(RULES.RULES).filter(([, r]) => !r.ally && ((r.add || []).length || r.divine)).map(([k, r]) => ({ name: k, save: r.save || r.endSave || '', options: (r.options || []).map((o) => o.name) })), info: spellInfo() } : null;
-    const base = { effects, items: u.isDM ? state.items : null, inventories: u.isDM ? state.inventory : null, inventory: u.isDM ? null : state.inventory[u.name.toLowerCase()] || [], diceSkin: skinOf(u.name), character: u.isDM ? null : charOf(u.name), activeScene: u.isDM ? state.activeScene : viewOf(u), log: state.log.filter((e) => canSee(u, e)), myMacros: state.macros[u.name] || [], sound: soundOut(), now: Date.now() };
-    if (u.isDM) { Object.values(state.scenes).forEach(syncFog); return { ...base, characters: state.characters, scenes: state.scenes, order: state.order, library: state.library, table: tableSettings(), handouts: state.handouts || [], encounters: state.encounters || [], audio: state.audio }; }
+    const base = { effects, items: u.isDM ? state.items : null, inventories: u.isDM ? state.inventory : null, inventory: u.isDM ? null : state.inventory[u.name.toLowerCase()] || [], diceSkin: skinOf(u.name), character: u.isDM ? null : charOf(u.name), activeScene: u.isDM ? state.activeScene : viewOf(u), log: state.log.filter((e) => canSee(u, e)), myMacros: state.macros[u.name] || [], sound: soundOut(), now: Date.now(), campaign: state.campaign.name, notes: notesFor(u) };
+    if (u.isDM) { Object.values(state.scenes).forEach(syncFog); return { ...base, characters: state.characters, scenes: state.scenes, order: state.order, library: state.library, table: tableSettings(), campaigns: campaignList(), handouts: state.handouts || [], encounters: state.encounters || [], audio: state.audio }; }
     u.view = viewOf(u);
     return { ...base, scene: playerScene(state.scenes[u.view], u), handouts: (state.handouts || []).filter((h) => forPlayer(h, u.name)) };
   }
@@ -1823,6 +1869,12 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
   }
 
   // ---------- who may join ----------
+  // notes (#29): a shared note is everyone's; a private one only its writer's (the DM doesn't see players' private notes)
+  const NOTE_KINDS = ['person', 'place', 'thing', 'quest', 'other'];
+  const noteOwner = (u) => (u.isDM ? '\u0001dm' : u.name.toLowerCase()); // a key no typed name can match
+  const noteSeen = (n, u) => n.shared || n.owner === noteOwner(u);
+  const notesFor = (u) => Object.values(state.notes || {}).filter((n) => noteSeen(n, u)).map(({ owner, ...n }) => ({ ...n, mine: owner === noteOwner(u) }));
+  const sendNotes = () => clients().forEach((c) => send(c, { type: 'notes', notes: notesFor(c.user) }));
   const tableSettings = () => ({ monsterHp: state.monsterHp || 'bar', spellApproval: !!state.spellApproval, passcode: state.passcode, blocked: state.blocked, pins: Object.values(state.pins).map((p) => p.name) });
 
   const wrongTries = new Map(); // address → { n, until }: slows down passcode guessing
@@ -2225,6 +2277,62 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
       }
 
       // ----- who may join (DM only) -----
+      // ----- campaigns (#30): the DM keeps several games apart and picks which one the table plays -----
+      case 'campaigns': { if (!u.isDM) return; send(ws, { type: 'campaigns', list: campaignList() }); break; }
+      case 'campaignNew': {
+        if (!u.isDM) return;
+        const name = str(msg.name, 40).trim() || 'New campaign', was = state.campaign.name;
+        const st = loadState(path.join(campaignsDir, '__none__.json')); // a fresh table: one empty map
+        st.campaign = { id: uid(), name, created: Date.now() };
+        if (msg.characters) { st.characters = JSON.parse(JSON.stringify(state.characters || {})); } // the same party, brought along
+        playCampaign(st, was);
+        break;
+      }
+      case 'campaignSwitch': {
+        if (!u.isDM || typeof msg.id !== 'string' || msg.id === state.campaign.id) return;
+        let st = null; try { st = fs.existsSync(campFile(msg.id)) ? loadState(campFile(msg.id)) : null; } catch { st = null; }
+        if (!st || !st.campaign) return send(ws, { type: 'error', message: "That campaign's file can't be read" });
+        playCampaign(st, state.campaign.name);
+        break;
+      }
+      case 'campaignRename': {
+        if (!u.isDM || typeof msg.id !== 'string') return;
+        const name = str(msg.name, 40).trim(); if (!name) return;
+        if (msg.id === state.campaign.id) { state.campaign.name = name; save(); clients().forEach((c) => send(c, { type: 'campaignName', name })); }
+        else { const f = campFile(msg.id); try { const st = JSON.parse(fs.readFileSync(f, 'utf8')); st.campaign.name = name; fs.writeFileSync(f, JSON.stringify(st)); } catch { return send(ws, { type: 'error', message: "That campaign's file can't be changed" }); } }
+        send(ws, { type: 'campaigns', list: campaignList() });
+        break;
+      }
+      case 'campaignDelete': { // only one that isn't being played; its file goes to data/campaigns/deleted, in case
+        if (!u.isDM || typeof msg.id !== 'string' || msg.id === state.campaign.id) return;
+        const f = campFile(msg.id);
+        try { const bin = path.join(campaignsDir, 'deleted'); fs.mkdirSync(bin, { recursive: true }); fs.renameSync(f, path.join(bin, path.basename(f, '.json') + '-' + Date.now() + '.json')); } catch { /* already gone */ }
+        send(ws, { type: 'campaigns', list: campaignList() });
+        break;
+      }
+      // ----- notes (#29): names, places and things to remember; shared with the party or just for yourself -----
+      case 'noteSave': {
+        const me = noteOwner(u), now = Date.now();
+        const old = typeof msg.id === 'string' ? state.notes[msg.id] : null;
+        if (old && !noteSeen(old, u)) return;
+        if (old && !old.shared && old.owner !== me) return;
+        const kind = NOTE_KINDS.includes(msg.kind) ? msg.kind : 'other';
+        const title = str(msg.title, 80).trim(), text = str(msg.text, 4000);
+        if (!title && !text.trim()) return send(ws, { type: 'error', message: 'A note needs a title or some text' });
+        if (!old && Object.keys(state.notes).length >= 2000) return send(ws, { type: 'error', message: 'This campaign has 2000 notes: delete some old ones first' });
+        const n = old || { id: uid(), owner: me, by: u.isDM ? 'DM' : u.name, at: now };
+        n.title = title || text.trim().split('\n')[0].slice(0, 80); n.text = text; n.kind = kind;
+        if (!old || old.owner === me) n.shared = !!msg.shared; // only whoever wrote it decides who sees it
+        if (old) { n.edited = now; n.editedBy = u.isDM ? 'DM' : u.name; }
+        state.notes[n.id] = n; save(); sendNotes();
+        break;
+      }
+      case 'noteDelete': {
+        const n = typeof msg.id === 'string' ? state.notes[msg.id] : null, me = noteOwner(u);
+        if (!n || !noteSeen(n, u) || (n.owner !== me && !(u.isDM && n.shared))) return; // yours, or (for the DM) any shared one
+        delete state.notes[n.id]; save(); sendNotes();
+        break;
+      }
       case 'setSpellApproval': { // #22: players' spells wait for the DM's OK
         if (!u.isDM) return;
         state.spellApproval = !!msg.on;
