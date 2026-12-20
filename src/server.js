@@ -14,7 +14,7 @@ const FX = require('../public/js/monsterfx.js');
 const SUMS = require('./summons');
 const ddb = require('./ddb');
 
-const VERSION = '1.26.0';
+const VERSION = '1.27.0';
 const PUBLIC = path.join(__dirname, '..', 'public');
 const VISION = require(path.join(PUBLIC, 'js', 'vision.js'));
 const CATALOG = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'catalog.json'), 'utf8'));
@@ -40,7 +40,7 @@ const WALL_STYLES = ['built', 'rock'];
 const MAX_AMB = 5;
 const MAX_SIDE = 200;
 const MIME = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
@@ -537,7 +537,7 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
 
   // ---------- spells, features and monster abilities that land on tokens, and the saving throws around them (1.13–1.16) ----------
   let SRD = null;
-  const srdOf = (t) => { if (!t.srd) return null; if (!SRD) try { SRD = new Map(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'monsters.json'), 'utf8')).monsters.map((m) => [m.id, m])); } catch { SRD = new Map(); } return SRD.get(t.srd) || null; };
+  const srdOf = (t) => { if (!t.srd) return null; if (!SRD) try { SRD = new Map(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'monsters.json'), 'utf8')).monsters.map((m) => [m.id, m])); } catch { SRD = new Map(); } return SRD.get(t.srd) || (state.bookMonsters || {})[t.srd] || null; }; // 1.27: an imported adventure's own creatures too
   const ABL = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
   const charForToken = (t) => (t.owner && t.ddb ? Object.values(state.characters).find((c) => c.link === t.ddb) : null);
   function saveBonus(t, abl) {
@@ -1686,7 +1686,7 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
   }
   function viewFor(u) {
     const effects = u.isDM ? { presets: FEATS.PRESETS.map((x) => ({ name: x.name, dc: x.dc, save: x.save })), spells: Object.entries(RULES.RULES).filter(([, r]) => !r.ally && ((r.add || []).length || r.divine)).map(([k, r]) => ({ name: k, save: r.save || r.endSave || '', options: (r.options || []).map((o) => o.name) })), info: spellInfo() } : null;
-    const base = { effects, items: u.isDM ? state.items : null, inventories: u.isDM ? state.inventory : null, inventory: u.isDM ? null : state.inventory[u.name.toLowerCase()] || [], diceSkin: skinOf(u.name), character: u.isDM ? null : charOf(u.name), activeScene: u.isDM ? state.activeScene : viewOf(u), log: state.log.filter((e) => canSee(u, e)), myMacros: state.macros[u.name] || [], sound: soundOut(), now: Date.now(), campaign: state.campaign.name, notes: notesFor(u) };
+    const base = { effects, items: u.isDM ? state.items : null, inventories: u.isDM ? state.inventory : null, inventory: u.isDM ? null : state.inventory[u.name.toLowerCase()] || [], diceSkin: skinOf(u.name), character: u.isDM ? null : charOf(u.name), activeScene: u.isDM ? state.activeScene : viewOf(u), log: state.log.filter((e) => canSee(u, e)), myMacros: state.macros[u.name] || [], sound: soundOut(), now: Date.now(), campaign: state.campaign.name, notes: notesFor(u), bookMonsters: state.bookMonsters || {}, adventure: u.isDM ? state.adventure || null : null };
     if (u.isDM) { Object.values(state.scenes).forEach(syncFog); return { ...base, characters: state.characters, scenes: state.scenes, order: state.order, library: state.library, table: tableSettings(), campaigns: campaignList(), handouts: state.handouts || [], encounters: state.encounters || [], audio: state.audio }; }
     u.view = viewOf(u);
     return { ...base, scene: playerScene(state.scenes[u.view], u), handouts: (state.handouts || []).filter((h) => forPlayer(h, u.name)) };
@@ -1766,6 +1766,45 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
     return t;
   }
   // Map labels (everyone sees them) and notes (only the DM sees them).
+  // ----- imported adventures (1.27) -----
+  const advEntry = (id) => { if (typeof id !== 'string' || !state.adventure) return null; for (const c of state.adventure.chapters) for (const e of c.entries) if (e.id === id) return e; return null; };
+  function adventureFields(a, title, sceneOf, monsters) {
+    const out = { title, imported: Date.now(), chapters: [] };
+    for (const [ci, c] of (Array.isArray(a.chapters) ? a.chapters : []).slice(0, 40).entries()) {
+      if (!c) continue;
+      const ch = { title: str(c.title, 80).trim() || `Chapter ${ci + 1}`, page: int(c.page, 0), maps: sceneOf.filter((m) => m.chapter === ci).map((m) => m.id), entries: [] };
+      for (const e of (Array.isArray(c.entries) ? c.entries : []).slice(0, 150)) {
+        if (!e) continue;
+        ch.entries.push({
+          id: uid(), key: /^[A-Z]{1,2}\d{1,3}[a-z]?$/.test(e.key) ? e.key : null, title: str(e.title, 80).trim() || 'Untitled', page: int(e.page, 0), level: e.level === 1 ? 1 : 2,
+          read: (Array.isArray(e.read) ? e.read : []).slice(0, 12).map((t) => str(t, 4000)).filter((t) => t.trim()),
+          text: str(e.text, 20000),
+          creatures: (Array.isArray(e.creatures) ? e.creatures : []).slice(0, 20).filter((cr) => cr && typeof cr.id === 'string' && /^[a-z0-9-]{1,60}$/.test(cr.id))
+            .map((cr) => ({ id: cr.id, name: str(cr.name, 60), n: clamp(int(cr.n, 1), 1, 30), level: clamp(int(cr.level, 0), 0, 20), book: !!monsters[cr.id] })),
+          pin: null, done: false
+        });
+      }
+      if (ch.entries.length || ch.maps.length) out.chapters.push(ch);
+    }
+    // maps from a chapter that had nothing else in it still need a home
+    const homeless = sceneOf.filter((m) => !out.chapters.some((c) => c.maps.includes(m.id))).map((m) => m.id);
+    if (homeless.length) out.chapters.unshift({ title: 'Maps', page: 0, maps: homeless, entries: [] });
+    return out;
+  }
+  function bookMonster(m) { // a stat block from the adventure's book, checked like a monster from monsters.json
+    if (!m || typeof m.id !== 'string' || !/^book-[a-z0-9-]{1,55}$/.test(m.id) || !str(m.name, 60).trim()) return null;
+    const S = (v, n = 200) => str(v, n), N = (v, d, lo, hi) => clamp(Number.isFinite(+v) ? +v : d, lo, hi);
+    const list = (a, n = 12) => (Array.isArray(a) ? a : []).slice(0, n).filter((x) => x && x.n).map((x) => ({ n: S(x.n, 80), d: S(x.d, 1500) }));
+    const abl = (Array.isArray(m.abl) ? m.abl : []).slice(0, 6).map((v) => N(v, 10, 1, 30)); while (abl.length < 6) abl.push(10);
+    const tok = m.token && typeof m.token === 'object' ? m.token : {};
+    return {
+      id: m.id, name: S(m.name, 60).trim(), size: S(m.size, 20), type: S(m.type, 60), align: S(m.align, 40), ac: N(m.ac, 10, 0, 40), acType: S(m.acType, 60),
+      hp: N(m.hp, 1, 1, 2000), hd: S(m.hd, 30), speed: S(m.speed, 120), abl, saves: S(m.saves), skills: S(m.skills), vuln: S(m.vuln), resist: S(m.resist), immune: S(m.immune), cimmune: S(m.cimmune),
+      senses: S(m.senses), lang: S(m.lang), cr: N(m.cr, 0, 0, 30), xp: N(m.xp, 0, 0, 200000), pb: N(m.pb, 2, 2, 9),
+      traits: list(m.traits), actions: list(m.actions), bonus: list(m.bonus, 6), reactions: list(m.reactions, 6), legendary: list(m.legendary, 6), legN: N(m.legN, 0, 0, 5), init: N(m.init, 0, -10, 20),
+      token: { icon: S(tok.icon, 40) || 'skull', color: color(tok.color, '#7f1d1d'), size: N(tok.size, 1, 1, 6), init: N(tok.init, 0, -10, 20) }, ed: 2014, book: true
+    };
+  }
   function labelFields(m, sc, base = {}) {
     const l = { ...base };
     if (m.text !== undefined) l.text = str(m.text, 120).replace(/\s+/g, ' ').trim();
@@ -2288,6 +2327,58 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
         playCampaign(st, was);
         break;
       }
+      case 'adventureImport': { // 1.27: an adventure read from a PDF becomes a new campaign: its maps, areas, creatures and magic items
+        if (!u.isDM || !msg.adventure) return;
+        const was = state.campaign.name, title = str(msg.title, 40).trim() || 'Imported adventure';
+        const st = loadState(path.join(campaignsDir, '__none__.json'));
+        st.campaign = { id: uid(), name: title, created: Date.now() };
+        if (msg.characters) st.characters = JSON.parse(JSON.stringify(state.characters || {}));
+        const maps = (Array.isArray(msg.maps) ? msg.maps : []).slice(0, 40).filter((m) => m && typeof m.url === 'string' && /^\/uploads\/[\w.-]+$/.test(m.url));
+        const sceneOf = [];
+        if (maps.length) { st.scenes = {}; st.order = []; }
+        for (const m of maps) {
+          const sc = newScene(m.name || 'Map', m.cols, m.rows); sc.bg = { url: m.url };
+          syncFog(sc); st.scenes[sc.id] = sc; st.order.push(sc.id); sceneOf.push({ id: sc.id, chapter: int(m.chapter, -1) });
+        }
+        if (maps.length) st.activeScene = st.order[0];
+        st.bookMonsters = {};
+        for (const m of (Array.isArray(msg.monsters) ? msg.monsters : []).slice(0, 200)) { const b = bookMonster(m); if (b) st.bookMonsters[b.id] = b; }
+        st.items = {};
+        for (const it of (Array.isArray(msg.items) ? msg.items : []).slice(0, 100)) { if (!it || !str(it.name, 40).trim()) continue; const id = uid(); st.items[id] = { id, ...itemFields(it) }; }
+        st.adventure = adventureFields(msg.adventure, title, sceneOf, st.bookMonsters);
+        playCampaign(st, was);
+        console.log(`Adventure imported: "${title}", ${maps.length} map(s), ${Object.keys(st.bookMonsters).length} creature(s), ${Object.keys(st.items).length} item(s)`);
+        break;
+      }
+      case 'advPin': { // the DM marks where an area is on a map: a label only the DM sees, and the area remembers it
+        if (!u.isDM || !state.adventure || !sc) return;
+        const e = advEntry(msg.entry); if (!e) return;
+        sc.labels = sc.labels || {};
+        if (e.pin && state.scenes[e.pin.scene] && state.scenes[e.pin.scene].labels) { const ps = state.scenes[e.pin.scene]; delete ps.labels[e.pin.label]; toDMs({ type: 'labelRemove', sceneId: ps.id, id: e.pin.label }); }
+        if (msg.clear) { e.pin = null; toDMs({ type: 'adventure', adventure: state.adventure }); save(); break; }
+        if (Object.keys(sc.labels).length >= 300) return;
+        const l = labelFields({ text: e.key || e.title, x: msg.x, y: msg.y, dmOnly: true, size: 'm' }, sc); if (!l) return;
+        l.id = uid(); sc.labels[l.id] = l;
+        e.pin = { scene: sc.id, label: l.id, x: l.x, y: l.y };
+        toDMs({ type: 'label', sceneId: sc.id, label: l }); toDMs({ type: 'adventure', adventure: state.adventure }); save();
+        break;
+      }
+      case 'advDone': { // ticked off: the party has been here
+        if (!u.isDM || !state.adventure) return;
+        const e = advEntry(msg.entry); if (!e) return;
+        e.done = !!msg.done; toDMs({ type: 'adventure', adventure: state.adventure }); save();
+        break;
+      }
+      case 'advEdit': { // the DM tidies what the PDF reading got wrong: an area's name, its read-aloud text or notes
+        if (!u.isDM || !state.adventure) return;
+        const e = advEntry(msg.entry); if (!e) return;
+        if (msg.title !== undefined) e.title = str(msg.title, 80).trim() || e.title;
+        if (Array.isArray(msg.read)) e.read = msg.read.slice(0, 12).map((t) => str(t, 4000)).filter((t) => t.trim());
+        if (msg.text !== undefined) e.text = str(msg.text, 20000);
+        toDMs({ type: 'adventure', adventure: state.adventure }); save();
+        break;
+      }
+      case 'adventureRemove': { if (!u.isDM) return; delete state.adventure; toDMs({ type: 'adventure', adventure: null }); save(); break; }
       case 'campaignSwitch': {
         if (!u.isDM || typeof msg.id !== 'string' || msg.id === state.campaign.id) return;
         let st = null; try { st = fs.existsSync(campFile(msg.id)) ? loadState(campFile(msg.id)) : null; } catch { st = null; }
@@ -2443,7 +2534,8 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
         if (!sc) return;
         const now = Date.now(); if (now - (u.lastPing || 0) < 300) return; u.lastPing = now;
         const x = clamp(num(msg.x, 0), 0, sc.cols), y = clamp(num(msg.y, 0), 0, sc.rows);
-        toScene(sc.id, { type: 'ping', sceneId: sc.id, x, y, who: u.name, dm: u.isDM, focus: u.isDM && !!msg.focus });
+        const secs = Number.isFinite(+msg.secs) ? clamp(+msg.secs, 1, 10) : undefined; // how long it stays (#31)
+        toScene(sc.id, { type: 'ping', sceneId: sc.id, x, y, who: u.name, dm: u.isDM, focus: u.isDM && !!msg.focus, secs });
         break;
       }
       case 'measure': {
@@ -2728,7 +2820,7 @@ function startServer({ port = 3000, host = '0.0.0.0', dataDir, dmKey, network = 
         } catch (e) { send(ws, { type: 'error', message: e.message }); }
         break;
       case 'chat': { // table talk; whispers go only to who they're for (and the DM); the DM can speak as anyone
-        const text = str(msg.text, 1000).trim();
+        const text = str(msg.text, u.isDM && msg.narrate ? 4000 : 1000).trim(); // read-aloud boxes can be long
         if (!text) return;
         const now = Date.now();
         if (!u.isDM) { if (now - (u.lastChat || 0) < 100) return; u.lastChat = now; }

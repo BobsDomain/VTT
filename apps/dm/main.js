@@ -99,6 +99,8 @@ async function boot() {
 
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'File', submenu: [
+      { label: 'Import adventure (PDF)…', click: () => win && win.webContents.executeJavaScript('window.tabletop && window.tabletop.importAdventure()', true).catch(() => {}) },
+      { type: 'separator' },
       { label: 'Open data folder (maps, saves)', click: () => shell.openPath(dataDir) },
       { label: 'Back up table…', click: backup },
       { label: 'Restore from backup…', click: restore },

@@ -13,6 +13,7 @@ import { createLife } from './life.js';
 import { initPanels, resetPanels } from './panels.js';
 import { createMass } from './mass.js';
 import { createCampaigns } from './campaigns.js';
+import { createAdventure } from './adventure.js';
 import { createNotes } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +25,7 @@ const dmKey = params.get('dm') || '';
 let ws, me = { name: '', isDM: false };
 let scenes = {}, order = [], active = null, editing = null;
 let mode = 'play', tool = 'select', terrain = 'stone', propKind = 'door', propRot = 0, brush = 1;
-let selected = null, hover = null, players = [], mass = null, camps = null, notesUi = null; // camps: campaigns (#30), notesUi: notes (#29) // mass: the DM's mass attacks panel (#25)
+let selected = null, hover = null, players = [], mass = null, camps = null, notesUi = null, advUi = null; // advUi: the imported adventure (1.27) // camps: campaigns (#30), notesUi: notes (#29) // mass: the DM's mass attacks panel (#25)
 const view = { x: 0, y: 0, zoom: 1 };
 const imgCache = {};
 const undoStack = [], redoStack = [];
@@ -83,6 +84,7 @@ function onMessage(msg) {
       if (st.table) { table = st.table; syncMonHp(); }
       handouts = st.handouts || []; renderHandouts();
       if (camps) camps.welcome(st); if (notesUi) notesUi.set(st.notes || []);
+      setBookMonsters(st.bookMonsters); try { if (advUi) advUi.set(st.adventure || null); } catch (e) { console.error(e); } // the panel never stops the table opening
       audioLib = st.audio || []; soundNow = st.sound || { music: null, amb: [] }; snd.apply(soundNow, st.now); renderSound();
       encounters = st.encounters || [];
       effectLists = st.effects || null; buildFxForm();
@@ -164,6 +166,7 @@ function onMessage(msg) {
     case 'template': if (s) { const old = (s.templates = s.templates || {})[msg.tpl.id]; s.templates[msg.tpl.id] = msg.tpl; if (msg.tpl.fx && (msg.tpl.cast || 0) > ((old && old.cast) || 0) && msg.sceneId === editing) castSpell(s, msg.tpl); } break;
     case 'inventory': myItems = msg.items || []; renderChar(); break;
     case 'items': dmItems = msg.items || {}; renderItemList(); break;
+    case 'adventure': if (advUi) advUi.set(msg.adventure); break;
     case 'massResult': if (mass) mass.show(msg); break;
     case 'campaigns': if (camps) camps.list(msg.list); break;
     case 'campaignName': if (camps) camps.name(msg.name); break;
@@ -176,7 +179,7 @@ function onMessage(msg) {
     case 'label': if (s) { (s.labels = s.labels || {})[msg.label.id] = msg.label; } break;
     case 'labelRemove': if (s && s.labels) { delete s.labels[msg.id]; if (labelEdit && labelEdit.id === msg.id) closeLabelEditor(); } break;
     case 'ping':
-      pings.push({ sceneId: msg.sceneId, x: msg.x, y: msg.y, who: msg.who, dm: msg.dm, t0: performance.now() });
+      pings.push({ sceneId: msg.sceneId, x: msg.x, y: msg.y, who: msg.who, dm: msg.dm, t0: performance.now(), life: (msg.secs || PING_DEFAULT) * 1000 });
       if (!msg.focus && msg.sceneId === editing && !(sameName(msg.who, me.name) && !!msg.dm === !!me.isDM)) offscreenPing(msg);
       if (msg.focus && msg.sceneId === editing) { centreOnSquare(msg.x, msg.y, true); if (!me.isDM) toast('The DM wants you to look here', 2500); }
       break;
@@ -1158,12 +1161,21 @@ const XP_MULT = (n, party) => { const steps = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5]; le
 const CRS = [0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)];
 const crText = (c) => (c === 0.125 ? '1/8' : c === 0.25 ? '1/4' : c === 0.5 ? '1/2' : String(c));
 let monsters = null, monsterById = new Map(), encounters = [], enc = { id: null, picked: [] };
+let bookMon = {}; // 1.27: the creatures from an imported adventure's own stat blocks
 async function loadMonsters() {
   if (monsters) return monsters;
   const r = await fetch('monsters.json'); const j = await r.json();
   monsterById = new Map(j.monsters.map((m) => [m.id, m])); // every one, so tokens from older maps still find theirs
   monsters = j.monsters.filter((m) => m.ed !== 2024); // 2014 rules
+  mergeBook();
   return monsters;
+}
+function setBookMonsters(b) { bookMon = b && typeof b === 'object' ? b : {}; if (monsters) mergeBook(); }
+function mergeBook() {
+  monsters = monsters.filter((m) => !m.book);
+  for (const [id, m] of [...monsterById]) if (m.book) monsterById.delete(id);
+  for (const m of Object.values(bookMon)) { monsterById.set(m.id, m); monsters.push(m); }
+  monsters.sort((a, b) => a.name.localeCompare(b.name));
 }
 // a token's monster: its own link, or the SRD monster with the same name (Goblin 3 → Goblin)
 function monsterOf(t) {
@@ -1244,8 +1256,15 @@ function renderEncLoad() {
 const rollHp = (expr) => { const m = String(expr).replace(/\s/g, '').match(/^(\d+)d(\d+)([+-]\d+)?$/); if (!m) return null; let t = Number(m[3] || 0); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(Math.random() * +m[2]); return Math.max(1, t); };
 // put the encounter on the map: near the middle of the DM's view, on free floor, numbered like the library does
 function placeEncounter() {
-  const s = sc(); if (!s || !enc.picked.length) return toast('Add some monsters first');
-  const r = canvas.getBoundingClientRect(), cx = Math.floor((r.width / 2 - view.x) / view.zoom / CELL), cy = Math.floor((r.height / 2 - view.y) / view.zoom / CELL);
+  if (!sc() || !enc.picked.length) return toast('Add some monsters first');
+  const placed = placeMonsters(enc.picked, { hidden: $('encHidden').checked, roll: $('encHp').value === 'roll' });
+  if (placed) { $('encModal').hidden = true; toast(`Placed ${placed} monster${placed === 1 ? '' : 's'}${$('encHidden').checked ? ', hidden from players' : ''}. Select one for its stat block.`, 5000); }
+}
+// put monsters ([{ id, n }]) on the map being edited, on free floor near a square (or the middle of the view); returns how many
+function placeMonsters(picked, { hidden = false, roll = false, at: near = null } = {}) {
+  const s = sc(); if (!s) return 0;
+  const r = canvas.getBoundingClientRect();
+  const cx = near ? Math.floor(near.x) : Math.floor((r.width / 2 - view.x) / view.zoom / CELL), cy = near ? Math.floor(near.y) : Math.floor((r.height / 2 - view.y) / view.zoom / CELL);
   const taken = new Set();
   for (const t of Object.values(s.tokens)) for (let y = t.y; y < t.y + t.size; y++) for (let x = t.x; x < t.x + t.size; x++) taken.add(x + ',' + y);
   const free = (x, y, n) => { for (let j = y; j < y + n; j++) for (let i = x; i < x + n; i++) if (!inside(s, i, j) || taken.has(i + ',' + j) || s.tiles[i + ',' + j] === 'wall') return false; return true; };
@@ -1256,19 +1275,19 @@ function placeEncounter() {
     if (!many && !used.has(m.name) && !used.has(m.name + ' 1')) { used.add(m.name); return m.name; }
     let n = 1; while (used.has(`${m.name} ${n}`)) n++; used.add(`${m.name} ${n}`); return `${m.name} ${n}`;
   };
-  for (const p of enc.picked) {
-    const m = monsterById.get(p.id);
+  for (const p of picked) {
+    const m = monsterById.get(p.id); if (!m) continue;
     for (let k = 0; k < p.n; k++) {
       const sz = m.token.size, at = spots.find(([x, y]) => free(x, y, sz));
       if (!at) { toast('No room left near the middle of your view'); break; }
       for (let y = at[1]; y < at[1] + sz; y++) for (let x = at[0]; x < at[0] + sz; x++) taken.add(x + ',' + y);
-      const hp = $('encHp').value === 'roll' ? rollHp(m.hd) || m.hp : m.hp;
+      const hp = roll ? rollHp(m.hd) || m.hp : m.hp;
       sendMsg({ type: 'addToken', sceneId: editing, label: nameFor(m, p.n > 1), icon: m.token.icon, color: m.token.color, size: sz, owner: '', x: at[0], y: at[1],
-        hidden: $('encHidden').checked, hp, maxHp: hp, initBonus: m.token.init, srd: m.id });
+        hidden, hp, maxHp: hp, initBonus: m.token.init, srd: m.id });
       placed++;
     }
   }
-  if (placed) { $('encModal').hidden = true; toast(`Placed ${placed} monster${placed === 1 ? '' : 's'}${$('encHidden').checked ? ', hidden from players' : ''}. Select one for its stat block.`, 5000); }
+  return placed;
 }
 // a stat block, with its attacks, damage and ability checks clickable to roll
 function showStatBlock(m, src = null) {
@@ -1767,7 +1786,12 @@ $('tplClearMine').onclick = () => { sendMsg({ type: 'templateRemove', sceneId: e
 $('tplClearAll').onclick = () => { sendMsg({ type: 'templateRemove', sceneId: editing, all: true }); selTpl = null; };
 
 // ----- pings -----
-function sendPing(p, focus) { const q = toSq(p); sendMsg({ type: 'ping', sceneId: editing, x: q.x, y: q.y, focus: !!focus }); }
+function sendPing(p, focus) { const q = toSq(p); sendMsg({ type: 'ping', sceneId: editing, x: q.x, y: q.y, focus: !!focus, secs: pingSecs() }); }
+// how long your pings stay on everyone's map (#31): 1 to 10 seconds, picked when the Ping tool is on, remembered on this computer
+const PING_DEFAULT = 2.4;
+function pingSecs() { const v = Number(tryGet('tt-pingSecs')); return v >= 1 && v <= 10 ? v : PING_DEFAULT; }
+function showPingSecs() { const v = pingSecs(); $('pingSecs').value = Math.round(v); $('pingSecsOut').textContent = (v === PING_DEFAULT ? Math.round(v) : v) + ' s'; }
+$('pingSecs').oninput = () => { const v = Math.max(1, Math.min(10, Math.round(+$('pingSecs').value || 2))); trySet('tt-pingSecs', String(v)); showPingSecs(); };
 // a ping somewhere you aren't looking (#21): a dotted line flashes from the middle of your view towards it, and a
 // "View ping" button takes you there; both fade after 5 seconds
 function offscreenPing(pg) {
@@ -1788,17 +1812,19 @@ function offscreenPing(pg) {
 }
 function drawPings() {
   const now = performance.now(), z = view.zoom;
-  for (let i = pings.length - 1; i >= 0; i--) if (now - pings[i].t0 > 2400) pings.splice(i, 1);
+  for (let i = pings.length - 1; i >= 0; i--) if (now - pings[i].t0 > (pings[i].life || 2400)) pings.splice(i, 1);
   for (const pg of pings) {
     if (pg.sceneId !== editing) continue;
-    const age = (now - pg.t0) / 2400, X = pg.x * CELL, Y = pg.y * CELL, col = personColour(pg.who, pg.dm);
+    // the rings ripple out every 2.4 seconds for as long as the ping lasts; the dot and name fade at the end
+    const life = pg.life || 2400, el = now - pg.t0, last = life - el < 2400 && life <= 2400;
+    const age = (el % 2400) / 2400, fade = Math.min(1, (life - el) / 1200), X = pg.x * CELL, Y = pg.y * CELL, col = personColour(pg.who, pg.dm);
     ctx.save();
     for (let k = 0; k < 3; k++) {
       const a = (age * 1.6 - k * 0.22); if (a < 0 || a > 1) continue;
-      ctx.globalAlpha = (1 - a) * 0.9; ctx.strokeStyle = col; ctx.lineWidth = 4 / z;
+      ctx.globalAlpha = (1 - a) * 0.9 * (last ? 1 : Math.max(0.25, fade)); ctx.strokeStyle = col; ctx.lineWidth = 4 / z;
       ctx.beginPath(); ctx.arc(X, Y, (8 + a * 70) / z, 0, Math.PI * 2); ctx.stroke();
     }
-    ctx.globalAlpha = Math.min(1, (1 - age) * 2);
+    ctx.globalAlpha = last ? Math.min(1, (1 - age) * 2) : Math.max(0, fade);
     ctx.beginPath(); ctx.arc(X, Y, 7 / z, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2 / z; ctx.strokeStyle = '#fff'; ctx.stroke();
     ctx.font = `700 ${13 / z}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const w = ctx.measureText(pg.who).width + 12 / z;
@@ -1866,6 +1892,7 @@ function setTableTool(t) {
   if (fogTool) setFogTool(null);
   document.querySelectorAll('#tableBar [data-tt]').forEach((b) => b.classList.toggle('on', b.dataset.tt === t));
   $('tplPop').hidden = t !== 'template';
+  $('pingPop').hidden = t !== 'ping'; if (t === 'ping') showPingSecs();
   if (t === 'template') setTplShape(tplShape);
   if (t !== 'label') closeLabelEditor();
   if (t !== 'template' && t !== 'move') selTpl = null;
@@ -2389,7 +2416,7 @@ $('libSearch').oninput = renderLibrary;
 $('libUpload').onclick = () => $('libFiles').click();
 $('libFiles').onchange = async () => { const files = [...$('libFiles').files]; $('libFiles').value = ''; const added = await uploadTokens(files); if (added.length) { libCat = 'My uploads'; $('libSearch').value = ''; renderLibrary(); } };
 document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => { b.closest('.modal').hidden = true; });
-document.querySelectorAll('.modal').forEach((m) => m.addEventListener('pointerdown', (e) => { if (e.target === m) m.hidden = true; }));
+document.querySelectorAll('.modal').forEach((m) => m.addEventListener('pointerdown', (e) => { if (e.target === m && !m.dataset.sticky) m.hidden = true; }));
 whenArtLoads(() => { draw(); refreshArtPreview(); buildConditionGrid(); renderInit(); renderEditor(); if (!$('libModal').hidden) renderLibrary(); });
 
 async function uploadFile(file) {
@@ -2826,11 +2853,11 @@ function gridFromName(name, img) {
   return { cols: a, rows: b };
 }
 // ask the DM how big the squares are, before the map is made: a preview with the grid drawn over the picture
-function askGrid(img, name) {
+function askGrid(img, name, hint = 0) { // hint: pixels per square to guess with (the last map of an adventure book)
   return new Promise((resolve) => {
     const w = img.naturalWidth, h = img.naturalHeight, fromName = gridFromName(name, img), found = fromName ? 0 : detectGrid(img);
-    let px = fromName ? w / fromName.cols : found || guessSquare(img);
-    $('gmFrom').textContent = fromName ? `From the file name: ${fromName.cols} × ${fromName.rows} squares.` : found ? `Tabletop found grid lines ${found} pixels apart.` : `No grid found in the picture: this is a guess (${px} pixel squares).`;
+    let px = fromName ? w / fromName.cols : found || hint || guessSquare(img);
+    $('gmFrom').textContent = fromName ? `From the file name: ${fromName.cols} × ${fromName.rows} squares.` : found ? `Tabletop found grid lines ${Math.round(found * 10) / 10} pixels apart.` : hint ? `No grid found in the picture: guessed from the book's other maps (${Math.round(hint * 10) / 10} pixel squares).` : `No grid found in the picture: this is a guess (${px} pixel squares).`;
     const cv = $('gmPrev'), k = Math.min(cv.width / w, cv.height / h);
     const draw = () => {
       const g = cv.getContext('2d'), cols = Math.max(1, Math.round(w / px)), rows = Math.max(1, Math.round(h / px)), dw = w * k, dh = h * k, ox = (cv.width - dw) / 2, oy = (cv.height - dh) / 2;
@@ -2855,7 +2882,7 @@ function askGrid(img, name) {
       $('gridModal').hidden = true; $('gmOk').onclick = $('gmCancel').onclick = $('gmClose').onclick = null;
       if (!ok) return resolve(null);
       const cols = Math.max(5, Math.min(200, +$('gmCols').value || Math.round(w / px))), rows = Math.max(5, Math.min(200, +$('gmRows').value || Math.round(h / px)));
-      resolve({ cols, rows, px: Math.round(w / cols) });
+      resolve({ cols, rows, px: Math.round(w / cols), exact: w / cols });
     };
     $('gmOk').onclick = () => done(true); $('gmCancel').onclick = () => done(false); $('gmClose').onclick = () => done(false);
     $('gridModal').hidden = false; setTimeout(() => $('gmCols').focus(), 0);
@@ -3136,6 +3163,17 @@ function detectGrid(img) {
 $('importMap').onclick = () => $('importIn').click();
 $('exportMap').onclick = exportMap;
 $('importIn').onchange = () => { importMapFile($('importIn').files[0]); $('importIn').value = ''; };
+// ---------- an adventure from a PDF (1.27): its maps, areas, read-aloud text, creatures and magic items, as a new campaign ----------
+async function importAdventure(file) {
+  if (!me.isDM) return;
+  if (!file) return $('advIn').click();
+  try {
+    const { runImport } = await import('./advimport.js');
+    await runImport(file, { uploadFile, loadImg, askGrid, toast, send: (m) => sendMsg(m), known: async () => (await loadMonsters()).filter((m) => !m.book) });
+  } catch (err) { console.error(err); toast('Couldn\'t read that PDF: ' + err.message, 8000); }
+}
+$('advImport').onclick = () => importAdventure();
+$('advIn').onchange = () => { const f = $('advIn').files[0]; $('advIn').value = ''; if (f) importAdventure(f); };
 
 const board = $('board');
 board.addEventListener('dragover', (e) => { if (me.isDM && e.dataTransfer.types.includes('Files')) { e.preventDefault(); board.classList.add('drop'); } });
@@ -3145,6 +3183,8 @@ board.addEventListener('drop', async (e) => {
   e.preventDefault(); board.classList.remove('drop');
   if (!me.isDM) return;
   const files = [...e.dataTransfer.files];
+  const pdf = files.find((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+  if (pdf) return importAdventure(pdf);
   const uv = files.find(IMPORTABLE);
   if (uv) return importMapFile(uv);
   if (mode === 'build' && tool !== 'token') return uploadBg(files[0]);
@@ -4091,7 +4131,7 @@ function start(name) {
 }
 
 setTerrain('stone'); setPropKind('door'); setTool('select'); updateUndo(); resize();
-window.tabletop = { resetPanels, view, sound: snd, diceBusy: () => dice3d.busy(), chunksPending: () => chunkWant.length + chunkJobs.size + (chunkTimer ? 1 : 0), chunkInfo: () => ({ built: chunks.size, workers: (chunkWorkers || []).length, fx: fxMode() }), renderTime: () => { mapRev++; const t0 = performance.now(); render(); return performance.now() - t0; }, frameTime: () => { const t0 = performance.now(); render(); return performance.now() - t0; }, scene: () => sc(), cellToScreen: (x, y) => { const r = canvas.getBoundingClientRect(); return [r.left + view.x + (x + 0.5) * CELL * view.zoom, r.top + view.y + (y + 0.5) * CELL * view.zoom]; } };
+window.tabletop = { resetPanels, importAdventure: () => importAdventure(), view, sound: snd, diceBusy: () => dice3d.busy(), chunksPending: () => chunkWant.length + chunkJobs.size + (chunkTimer ? 1 : 0), chunkInfo: () => ({ built: chunks.size, workers: (chunkWorkers || []).length, fx: fxMode() }), renderTime: () => { mapRev++; const t0 = performance.now(); render(); return performance.now() - t0; }, frameTime: () => { const t0 = performance.now(); render(); return performance.now() - t0; }, scene: () => sc(), cellToScreen: (x, y) => { const r = canvas.getBoundingClientRect(); return [r.left + view.x + (x + 0.5) * CELL * view.zoom, r.top + view.y + (y + 0.5) * CELL * view.zoom]; } };
 const preset = params.get('name') || (dmKey ? 'DM' : '');
 if (preset) start(preset);
 else {
@@ -4106,4 +4146,13 @@ mass = createMass({
   monsterOf: (t) => (monsters ? monsterOf(t) : null), fx: () => globalThis.monsterFx
 });
 camps = createCampaigns({ send: (m) => sendMsg(m), isDM: () => !!me.isDM });
+advUi = createAdventure({
+  send: (m) => sendMsg(m), toast: (t, ms) => toast(t, ms || 5000), isDM: () => !!me.isDM,
+  monster: (id) => monsterById && monsterById.get(id), loadMonsters, statBlock: (m) => { showStatBlock(m); },
+  sceneId: () => editing, sceneName: (id) => (scenes[id] || {}).name || '', scenes: () => order.map((id) => scenes[id]).filter(Boolean),
+  openScene: (id) => { if (!scenes[id]) return false; if (editing !== id) { editing = id; select(null); sceneChanged(true); } return true; },
+  centre: (x, y) => { const r = canvas.getBoundingClientRect(); view.zoom = Math.max(view.zoom, 0.6); view.x = r.width / 2 - x * CELL * view.zoom; view.y = r.height / 2 - y * CELL * view.zoom; draw(); },
+  pick: (title) => new Promise((res) => startAim({ title, cell: (c) => res(c), onCancel: () => res(null), color: '#f59e0b' })),
+  place: (picked, at) => placeMonsters(picked, { hidden: true, at })
+});
 notesUi = createNotes({ send: (m) => sendMsg(m), isDM: () => !!me.isDM, myName: () => me.name, toast: (t) => toast(t, 5000) });

@@ -249,7 +249,12 @@ function createBot({ telegramToken, githubToken, repo, chats, perDay, ownerId })
       if (/what'?s new|whats new|what is new|new (?:version|release|update)|latest (?:version|release|update)|changelog/i.test(t)) await onNew(m);
       else if (/download|install(?:er)?\b|where (?:do|can) (?:i|we) get|link (?:to|for) (?:the )?app/i.test(t)) await onDownload(m);
       else if (m.chat.type === 'private') await reply(m, HELP);
-    } catch (e) { console.error(e.message); await reply(m, 'Something went wrong on my side; try again in a few minutes.'); }
+    } catch (e) {
+      console.error(e.message);
+      // the owner gets the actual reason (a GitHub permission, say); everyone else the short version
+      const detail = cmd && ['buildrelease', 'build', 'release', 'discard'].includes(cmd[1]) ? `\n<code>${esc(e.message.slice(0, 300))}</code>${/\b40[34]\b/.test(e.message) ? '\nGitHub refused: check the bot token\'s permissions (Actions, Contents, Pull requests: Read and write) and that the change was saved with Update.' : ''}` : '';
+      await reply(m, 'Something went wrong on my side; try again in a few minutes.' + detail);
+    }
   }
 
   // ----- the list in the repo: docs/REQUESTS.md -----

@@ -93,6 +93,9 @@
   #tableBar button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   .pop { position:absolute; background:rgba(26,26,26,.97); border:1px solid var(--line); border-radius:10px; padding:8px; box-shadow:0 8px 24px rgba(0,0,0,.5); z-index:5; }
   .pop[hidden] { display:none !important; }
+  #pingPop { left:80px; bottom:12px; width:max-content; padding:6px 10px; }
+  #pingPop .tplrow { display:flex; align-items:center; gap:8px; }
+  #pingPop .hint { margin:0; }
   #tplPop { left:80px; bottom:12px; width:max-content; max-width:calc(100% - 210px); padding:6px 8px; }
   #tplPop .tplrow { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
   #tplPop .tplrow .hint { margin:0; }
@@ -427,6 +430,37 @@
   .tile .rm { position:absolute; top:2px; right:2px; padding:0 5px; font-size:11px; border:0; background:transparent; color:var(--dim); }
   .tile .rm:hover { color:#f87171; }
   .dialog.gen { width:min(760px, 94vw); }
+  /* importing an adventure PDF (1.27) */
+  .advdlg { height:min(820px, 92vh); }
+  .advbody { flex:1; overflow-y:auto; padding:0 18px 10px; min-height:0; }
+  .advfoot { display:flex; gap:8px; align-items:center; padding:10px 18px 14px; border-top:1px solid var(--line, #333); }
+  .advfoot .spacer, .dhead .spacer { flex:1; }
+  .advbar { height:8px; border-radius:4px; background:var(--panel2); overflow:hidden; margin:14px 0 6px; }
+  .advbar i { display:block; height:100%; width:0; background:var(--accent); transition:width .2s; }
+  .advchap { display:flex; gap:8px; align-items:flex-start; padding:7px 8px; border-radius:8px; background:var(--panel2); margin:5px 0; }
+  .advchap input { margin-top:3px; }
+  .advchap b { display:block; }
+  .advchap small { color:var(--dim); }
+  .advcols { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width: 760px) { .advcols { grid-template-columns:1fr; } }
+  .advcrop { position:relative; display:inline-block; max-width:100%; user-select:none; touch-action:none; }
+  .advcrop canvas { display:block; max-width:100%; max-height:58vh; }
+  .advcrop .box { position:absolute; border:2px solid #f59e0b; box-shadow:0 0 0 9999px rgba(0,0,0,.45); cursor:move; }
+  .advcrop .h { position:absolute; width:14px; height:14px; background:#f59e0b; border-radius:3px; }
+  .advmaps { flex-wrap:wrap; }
+  .advmaps button { font-size:12px; padding:3px 8px; }
+  .adve { border-radius:8px; margin:4px 0; background:var(--panel2); }
+  .adve > .ah { display:flex; gap:6px; align-items:center; padding:6px 8px; cursor:pointer; }
+  .adve > .ah .k { font-weight:700; color:var(--accent2, #f59e0b); min-width:24px; }
+  .adve > .ah .t { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .adve.done > .ah .t { text-decoration:line-through; color:var(--dim); }
+  .adve.lvl1 > .ah .t { font-weight:700; }
+  .adve .ab { padding:0 8px 8px; }
+  .adve .read { border-left:3px solid #60a5fa; background:rgba(96,165,250,.1); padding:6px 8px; margin:6px 0; border-radius:0 6px 6px 0; font-style:italic; white-space:pre-wrap; }
+  .adve .txt p { margin:6px 0; line-height:1.4; }
+  .adve .cr { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0; }
+  .adve .cr button { font-size:12px; padding:3px 7px; }
+  .adve textarea { width:100%; box-sizing:border-box; }
   .genbody { padding:0 18px 18px; overflow-y:auto; }
   .genlabel { display:block; font-weight:600; margin-bottom:6px; }
   .promptrow { display:flex; gap:6px; align-items:stretch; }
@@ -751,6 +785,8 @@
       <div class="row"><button id="newMap">+ Blank map</button><button id="dupMap">Duplicate</button></div>
       <div class="row"><button id="exportMap" title="Save this map, with its images, as one .ttmap file: to share with another DM or keep in a library">📤 Export map</button><button id="importMap" title="MapTool campaigns, maps and tokens (.cmpgn, .rpmap, .rptok), Tabletop maps (.ttmap), Universal VTT files (.uvtt, .dd2vtt, .df2vtt) from Dungeon Scrawl, Dungeondraft and others, or a map image (Canvas of Kings, Inkarnate…)">📥 Import map…</button></div>
       <input type="file" id="importIn" accept=".rpmap,.cmpgn,.rptok,.ttmap,.uvtt,.dd2vtt,.df2vtt,.json,image/png,image/jpeg,image/webp" hidden>
+      <div class="row"><button id="advImport" title="An adventure book as a PDF (D&amp;D Beyond, DMs Guild…): its maps, areas, read-aloud text, creatures and magic items become a new campaign">📖 Import adventure (PDF)…</button></div>
+      <input type="file" id="advIn" accept=".pdf,application/pdf" hidden>
       <div class="row"><button id="delMap" class="danger">Delete this map</button></div>
     </section>
   </nav>
@@ -817,6 +853,9 @@
       <div id="panelsList"></div>
       <div class="row" style="margin:8px 0 0"><button id="panelsShowAll">Show them all</button></div>
       <div class="hint" style="margin:6px 0 0">Untick a panel to hide it, tick it to bring it back. ✕ on a panel hides it too. 👁 shows you where a panel is.</div>
+    </div>
+    <div id="pingPop" class="pop" hidden>
+      <div class="tplrow"><span class="hint">Your pings last</span><input id="pingSecs" type="range" min="1" max="10" step="1" value="2" title="How long your pings stay on everyone's map"><b id="pingSecsOut">2 s</b></div>
     </div>
     <div id="tplPop" class="pop" hidden>
       <div class="tplrow">
@@ -948,6 +987,14 @@
         <div class="row dm-only"><button id="eToInit">⚔ Add to initiative</button><button id="eDup">Duplicate</button><button id="delToken" class="danger">Delete</button></div>
       </section>
 
+      <section id="advSec" class="dm-only" hidden>
+        <h2>Adventure</h2>
+        <div class="row"><select id="advChap" title="Chapter"></select></div>
+        <div class="row"><input id="advFind" placeholder="Find an area: B3, larder, zombie…" spellcheck="false"></div>
+        <div id="advMaps" class="row advmaps"></div>
+        <div id="advList"></div>
+        <div class="hint" id="advHint"></div>
+      </section>
       <section id="massSec" class="dm-only">
         <h2>Mass attack</h2>
         <div id="msFill" class="row" hidden><select id="msFrom"></select></div>
@@ -1118,6 +1165,13 @@
   <div class="dialog">
     <div class="dhead"><h2 style="margin:0" id="cmName"></h2><div class="spacer"></div><button class="close" data-close>✕</button></div>
     <div id="cmBody" class="chs"></div>
+  </div>
+</div>
+<div class="modal" id="advModal" data-sticky="1" hidden>
+  <div class="dialog wide advdlg">
+    <div class="dhead"><h2 style="margin:0" id="advTitle">Import an adventure</h2><div class="spacer"></div><button class="close" id="advClose">✕</button></div>
+    <div class="advbody" id="advBody"></div>
+    <div class="advfoot"><span class="hint" id="advStep"></span><div class="spacer"></div><button id="advBack">Back</button><button id="advNext" class="primary">Next</button></div>
   </div>
 </div>
 <div class="modal" id="gridModal" hidden>

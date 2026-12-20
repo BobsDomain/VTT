@@ -84,7 +84,7 @@ The bar on the left of the map:
 - **Ruler** (`R`): drag to measure in feet; `Space` adds a corner. Everyone sees your ruler.
 - **Spell** (`T`): spell templates. Pick cone, sphere, cube, line or cylinder in the bar at the bottom. A cone or line starts at your token: drag the way it points (hold **Shift** to start it somewhere else). For the others, drag from where the spell starts (or type the size and click). The squares it hits are shaded. Click one of yours to move it, drag its dot to aim or resize it, `Del` removes it. **Clear mine** removes all yours.
 - **Door** (`D`): click a door you can see to open or close it.
-- **Ping** (`P`): click to flash a spot for everyone ("over here!"). `Alt`+click pings with any tool. A ping somewhere off your screen flashes a dotted line towards it, with a **📍 View ping** button that takes you there.
+- **Ping** (`P`): click to flash a spot for everyone ("over here!"). `Alt`+click pings with any tool. A ping somewhere off your screen flashes a dotted line towards it, with a **📍 View ping** button that takes you there. With the Ping tool on, the slider at the bottom of the map sets how long your pings stay on everyone's screen, from 1 to 10 seconds; Tabletop remembers it.
 
 `Esc` goes back to Move.
 

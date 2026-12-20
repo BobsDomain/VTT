@@ -193,6 +193,26 @@ Made the map somewhere else? Click **Build map**, then **📥 Import map…** un
 
 Maps can be up to 200 × 200 squares, and images up to 100 MB.
 
+## Import an adventure (PDF)
+
+Bought an adventure as a PDF (from D&D Beyond, the DMs Guild or a starter set)? Tabletop can read it and set it up as a new campaign: its maps, its numbered areas with their read-aloud text, its creatures and its magic items. You then do the rest by hand, such as walls and doors for vision.
+
+**File → Import adventure (PDF)…** in the DM app (or **Build map → 📖 Import adventure (PDF)…**, or drop the PDF on the map). Then:
+1. **What to bring in.** Tabletop reads the whole book (a few seconds) and lists its chapters, maps, creatures and magic items. Chapters with numbered areas, read-aloud text or creatures are ticked; rules chapters (how to play, spells) aren't. Change the campaign's name if you like, and tick **Bring the party along** to keep your players' characters.
+2. **Each map.** The map's page opens with an orange box around the map. Drag the box or its corners so it holds just the map, without the page's title, caption or text. **Use this map** cuts it out, then the usual **Grid for this map** box checks the squares (Tabletop finds the grid lines, or uses the book's other maps to guess). **Leave this map out** skips one.
+3. **Import.** A new campaign starts with the maps, and everyone's screen opens it. The campaign you were playing stays in the 📜 list.
+
+**The Adventure panel** (right-hand side, only you see it) has the book chapter by chapter. Pick a chapter at the top, or type in the search box to find an area by its key, name or creature (**B3**, **larder**, **zombie**). Click an area to open it:
+- **📖 Read to players** shows a read-aloud box to everyone at the table, as narration.
+- **⚔** buttons put the area's creatures on the map you're on, hidden from players: near the area's 📍 mark if it's on this map, else in the middle of your view. Reveal them when the party sees them. Creatures marked **(level 2+)** are the extras the book adds for stronger parties. Right-click a creature button for its stat block. Creatures from the book's own stat blocks are in **Add tokens** and the encounter builder too.
+- **＋📍** marks where the area is: click it, then click the map. It puts a label only you see (B3) on the map. After that, **📍** takes you to it.
+- **✓** ticks an area off once the party has been there.
+- **✏ Fix the text** changes a name, the read-aloud boxes or the notes.
+
+The chapter's maps have buttons at the top of the panel. Magic items from the book go in the **Items** list, ready to give out.
+
+**How well it reads:** PDFs with real text work best: most bought adventure PDFs. Tabletop looks for area headings like **B3: Larder**, shaded boxes of read-aloud text, creature names in bold, stat blocks, and map captions like **Map 3: Seagrow Caves**. Scanned books can have slips (a wrong letter, two words run together); **✏ Fix the text** sorts those out. A PDF of pictures with no text in it can't be read. Area labels on a map are part of the picture, so the 📍 marks are yours to place. Your PDF stays on your computer: only the map pictures you cut out go into the campaign.
+
 ## Build a map by hand
 
 In **Build map** mode the tools are on the left; one square is 5 ft. The line under Undo/Redo says what the current tool does.
@@ -353,7 +373,7 @@ The bar on the left of the map in Play mode has the tools you and the players us
 | Ruler | R | Drag to measure in feet; `Space` adds a corner. Everyone sees it while you measure |
 | Spell | T | Spell templates: cone, sphere, cube, line, cylinder, circle (see below) |
 | Door | D | Click a door to open or close it (see Lighting and vision). With the Move tool, you can also **double-click** a door or chest to open or close it, and a torch, brazier, candle or lamp to light it or put it out |
-| Ping | P | Click to flash a spot for everyone. `Shift`+click also moves everyone's view there. `Alt`+click pings with any tool. Anyone who isn't looking there gets a dotted line towards it and a **📍 View ping** button |
+| Ping | P | Click to flash a spot for everyone. `Shift`+click also moves everyone's view there. `Alt`+click pings with any tool. Anyone who isn't looking there gets a dotted line towards it and a **📍 View ping** button. With the Ping tool on, the slider at the bottom sets how long your pings last (1 to 10 seconds) |
 | Label | L | Text on the map, and notes only you can see (see below) |
 
 **Diagonals:** by default every square counts 5 ft, diagonals too (the 5e rule). For the 5 / 10 / 5 variant, set **Ruler diagonals** in Build map → map settings. It's per map.

@@ -4,7 +4,7 @@
 // The sections themselves are moved, not copied, so everything in them keeps working.
 // 1.24.3 (#24): ✕ hides a panel completely; 🗂 Panels on the bar left of the map brings hidden ones back.
 const PANELS = [
-  ['initSec', 'Initiative'], ['startSec', 'Combat'], ['editSec', 'Selected token'], ['massSec', 'Mass attack'], ['partySec', 'Party'], ['handoutSec', 'Handouts'], ['notesSec', 'Notes'],
+  ['initSec', 'Initiative'], ['startSec', 'Combat'], ['advSec', 'Adventure'], ['editSec', 'Selected token'], ['massSec', 'Mass attack'], ['partySec', 'Party'], ['handoutSec', 'Handouts'], ['notesSec', 'Notes'],
   ['itemSec', 'Items'], ['charSec', 'My character'], ['diceSec', 'Dice'], ['macroSec', 'My quick rolls'], ['addSec', 'Add tokens'], ['chatSec', 'Chat and rolls']
 ];
 const NAME = Object.fromEntries(PANELS);
@@ -12,7 +12,7 @@ const NAME = Object.fromEntries(PANELS);
 const WHEN = {
   initSec: 'Shows during a fight: the turn order', startSec: 'Shows outside a fight: ⚔ Start combat', editSec: 'Shows when a token is selected',
   partySec: 'Shows when characters are on the map', charSec: 'Shows once you have a character', macroSec: 'Shows when you have no character',
-  massSec: 'Rolls many monsters\' attacks at once', notesSec: 'Names, places and clues: shared or just yours', handoutSec: 'Pictures and notes you hand out', itemSec: 'Make items and give them out', addSec: 'Monsters, NPCs and tokens for the map'
+  advSec: 'Shows when the campaign came from an adventure PDF', massSec: 'Rolls many monsters\' attacks at once', notesSec: 'Names, places and clues: shared or just yours', handoutSec: 'Pictures and notes you hand out', itemSec: 'Make items and give them out', addSec: 'Monsters, NPCs and tokens for the map'
 };
 let key = '', layout = { order: [], float: {}, hidden: [] }, zTop = 30, started = false, isDM = false;
 const $ = (id) => document.getElementById(id);

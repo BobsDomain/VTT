@@ -32,7 +32,7 @@ GitHub issues labelled `feature-request` and keeps `docs/REQUESTS.md`.
   features), `src/summons.js`, `src/dice.js` (`rollDice`).
 - Token messages use `id` for the token, e.g. `{ type: 'hpChange', sceneId, id, amount }`.
 - `public/index.html` (markup and all CSS), `public/js/app.js` (the client; one big module), with feature modules beside it:
-  `panels.js` (side panels: dock, float, hide; the `PANELS` list), `mass.js`, `campaigns.js`, `notes.js`.
+  `panels.js` (side panels: dock, float, hide; the `PANELS` list), `mass.js`, `campaigns.js`, `notes.js`, `adventure.js` (the Adventure panel), `advimport.js` (the PDF import wizard; loads PDF.js from `public/vendor/pdfjs` only when used) and `advparse.js` (reads an adventure from PDF text: pure, testable in Node).
 - A side panel is a `<section id="…Sec">` in the right-hand sidebar; DM-only ones have `class="dm-only"`. Add new ones to
   `PANELS` (and `WHEN`) in `public/js/panels.js`.
 - Campaigns (1.26): `data/state.json` is the campaign being played; the others are in `data/campaigns/<id>.json`. The keys in

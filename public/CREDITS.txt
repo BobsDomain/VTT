@@ -24,3 +24,7 @@ Spells (public/spells.json)
 Spell descriptions include material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC,
 available at https://dnd.wizards.com/resources/systems-reference-document, licensed under the Creative Commons Attribution 4.0
 International License (https://creativecommons.org/licenses/by/4.0/legalcode). Spells outside the SRD carry only their game numbers.
+
+
+Reading adventure PDFs (public/vendor/pdfjs)
+PDF.js 4.10.38 by Mozilla (https://mozilla.github.io/pdf.js/), Apache License 2.0 (public/vendor/pdfjs/LICENSE).

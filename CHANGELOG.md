@@ -2,6 +2,21 @@
 
 All notable changes to Tabletop. Newest first. Each version's section is used as the release notes on GitHub.
 
+## [1.27.0] - 2026-12-20
+
+### Added
+- **Import an adventure from a PDF:** **File → Import adventure (PDF)…** in the DM app (or **📖 Import adventure (PDF)…** under Maps, or drop the PDF on the map) reads an adventure book (D&D Beyond, DMs Guild, starter sets) and sets it up as a new campaign.
+  - Tabletop finds the chapters, the numbered areas (A1, B3…), the read-aloud boxes, the creatures in each area (with the extras for stronger parties), the book's stat blocks, its magic items and its maps. You choose what to bring in; rules chapters are left out to start with.
+  - Each map opens on its page with a box around it: drag the box to the map's edges, check the grid, and it becomes one of the campaign's maps.
+  - The book's creatures go in Add tokens and the encounter builder with their full stat blocks; its magic items go in the Items list.
+  - The campaign you were playing stays in the 📜 list.
+- **The Adventure panel** (DM only): the book chapter by chapter, with search. **📖 Read to players** shows a read-aloud box to the whole table; the **⚔** buttons put an area's creatures on the map, hidden; **＋📍** marks where an area is with a label only you see, and **📍** takes you back to it; **✓** ticks areas off; **✏ Fix the text** tidies what the PDF reading got wrong.
+- The grid box remembers the book's scale: a map with no grid lines to find is guessed from the maps before it.
+- **Longer pings (#31):** with the 📍 Ping tool on, a slider sets how long your pings stay on everyone's map, from 1 to 10 seconds. Each person picks their own, and Tabletop remembers it.
+
+### Fixed
+- **/buildrelease builds again:** GitHub's newest Linux machines can't run the screen tests yet, so automatic builds stay on the previous version.
+
 ## [1.26.0] - 2026-12-20
 
 ### Added

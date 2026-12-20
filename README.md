@@ -114,6 +114,7 @@ Full walkthroughs: **[DM guide](docs/DM-GUIDE.md)** · **[Player guide](docs/PLA
 **Campaigns and notes**
 - Several campaigns on one table, each with its own maps, characters, handouts and notes; switch and every screen follows
 - Notes for the names, places and clues worth remembering: shared with the party or kept to yourself
+- **Import an adventure PDF** (D&D Beyond, DMs Guild, starter sets): its maps (you mark each map's edges and check its grid), numbered areas with read-aloud text, creatures and their stat blocks, and magic items become a new campaign. The Adventure panel reads boxes to the table, puts an area's creatures on the map hidden, and marks areas on the map for you alone
 
 **Encounters**
 - Encounter builder with the 334 monsters of the 2014 rules (SRD 5.1): pick a fight for your party's level and see how hard it is (Easy to Deadly), then place it on the map
