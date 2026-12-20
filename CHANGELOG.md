@@ -2,6 +2,11 @@
 
 All notable changes to Tabletop. Newest first. Each version's section is used as the release notes on GitHub.
 
+## [1.27.1] - 2026-12-20
+
+### Changed
+- **A longer loading screen for the Player app (#32):** the Player app now shows the same Tabletop loading screen as the DM app for at least five seconds, with progress messages, before it asks for the server address and your name.
+
 ## [1.27.0] - 2026-12-20
 
 ### Added
