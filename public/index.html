@@ -196,7 +196,7 @@
 
   /* right sidebar */
   aside { width:300px; flex:0 0 300px; background:var(--panel); border-left:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
-  aside .scroll { overflow-y:auto; flex:0 1 auto; }
+  aside .scroll { overflow-y:auto; flex:0 1 auto; min-height:0; }
   .dice { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; }
   #macros { display:flex; flex-wrap:wrap; gap:5px; }
   .macro { display:flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
@@ -206,7 +206,7 @@
   .macro button.x:hover { color:#f87171; }
   .macro small { color:var(--dim); margin-left:4px; }
   /* 1.20.1: side panels that pop out into floating windows (public/js/panels.js) */
-  aside > #chatSec { flex:1 1 auto; display:flex; flex-direction:column; min-height:0; padding:0; border:0; }
+  aside > #chatSec { flex:1 0 230px; overflow:hidden; display:flex; flex-direction:column; min-height:0; padding:0; border:0; } /* #34: the chat keeps its room; the panels above scroll */
   #chatSec > .chathead { display:none; }
   aside .scroll > section, #chatSec { position:relative; }
   .panbtns { position:absolute; top:7px; right:8px; display:flex; gap:2px; opacity:0; transition:opacity .15s; z-index:2; }
