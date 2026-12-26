@@ -2,6 +2,11 @@
 
 All notable changes to Tabletop. Newest first. Each version's section is used as the release notes on GitHub.
 
+## [1.27.2] - 2026-12-26
+
+### Fixed
+- **Chat box stays on screen (#34):** with a character brought in from D&D Beyond the side panels got so long that the chat's "To everyone" list and "Say something" box slid below the bottom of the window. The chat now always keeps its room at the bottom of the sidebar and the panels above it scroll instead.
+
 ## [1.27.1] - 2026-12-20
 
 ### Changed
